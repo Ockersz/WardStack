@@ -121,6 +121,7 @@ describe("boundary: UI adapters import no framework", () => {
   it("scans every UI adapter", () => {
     assert.ok(files.some((f) => rel(f).startsWith("ui/tailwind/")));
     assert.ok(files.some((f) => rel(f).startsWith("ui/mui/")));
+    assert.ok(files.some((f) => rel(f).startsWith("ui/vanilla/")));
   });
   for (const file of files) {
     it(`${rel(file)} imports no framework (framework glue belongs in with/framework-*)`, () => {

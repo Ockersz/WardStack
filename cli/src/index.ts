@@ -36,7 +36,7 @@ Options:
   --brand <name>        Client brand name (default: from directory)
   --color <hex>         Primary brand color, e.g. #0f766e
   --framework <id>      nextjs
-  --ui <id>             tailwind (default) | mui
+  --ui <id>             tailwind (default) | mui | vanilla
   --db <id>             postgres (default) | sqlite
   --auth <id>           rbac (default) | abac
   --tenancy <id>        single (default) | multi

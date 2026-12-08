@@ -16,7 +16,7 @@ Sign in at http://localhost:3000 as `admin@demo.com` / `demo1234`, or use the on
 | | Available | Coming |
 |---|---|---|
 | Framework | Next.js | Turborepo, TanStack Start |
-| UI | Tailwind CSS, MUI (Material UI) | vanilla CSS |
+| UI | Tailwind CSS, MUI (Material UI), vanilla CSS | |
 | Database | PostgreSQL (Drizzle), SQLite (Drizzle + libSQL, no Docker) | MySQL, MongoDB |
 | Authorization | RBAC, ABAC | ReBAC |
 | Tenancy | Single organization, multi-tenant | |

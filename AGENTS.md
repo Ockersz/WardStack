@@ -22,7 +22,7 @@ Developers pick a framework, a UI kit, a database, an auth model and a tenancy m
 | Kind | Released (stable) | Planned |
 |---|---|---|
 | framework | `nextjs` | `turborepo`, `tanstack` |
-| ui | `tailwind` (default), `mui` | `vanilla` |
+| ui | `tailwind` (default), `mui`, `vanilla` (plain CSS, no dependencies) | |
 | db | `postgres` (default), `sqlite` (Drizzle; libSQL, no Docker) | `mysql`, `mongodb` |
 | auth | `rbac` (default), `abac` (attribute policies) | `rebac` |
 | tenancy | `single` (default), `multi` | |
@@ -40,7 +40,7 @@ cli/                      create-wardstack (published to npm)
 templates/
   core/                   always included; knows no framework, UI kit or DB
   framework/<id>/         e.g. nextjs: routing, pages, server actions, API routes, guard
-  ui/<id>/                tailwind | mui: implements the UiKit contract in src/ui/ (no framework imports)
+  ui/<id>/                tailwind | mui | vanilla: implements the UiKit contract in src/ui/ (no framework imports)
   db/<id>/                postgres | sqlite: implements DataStore in src/server/db/
   auth/<id>/              e.g. rbac: implements AuthModel in src/server/authz/
   tenancy/<id>/           single | multi: TenantScope (src/tenancy/scope.ts) and TenancyRuntime
@@ -74,6 +74,7 @@ Each adapter folder has a `template.json` manifest and a `files/` folder.
 - `auth/abac/with/framework-nextjs/`: the Users pages (with department and clearance level) and the `/admin/policies` Policy Manager
 - `ui/tailwind/with/framework-nextjs/`: the PostCSS config
 - `ui/mui/with/framework-nextjs/`: `src/ui/cache-provider.tsx` (`AppRouterCacheProvider`, Emotion SSR). The MUI adapter itself imports no framework: its `ThemeProvider` imports `./cache-provider`, which every framework pair provides
+- `ui/vanilla` needs no pair folder and no dependency: `src/ui/styles.css` is plain CSS (`.ws-*` classes reading `var(--ws-*)`; the neutral and status palette is in `--wsv-*` variables), imported by the root layout like any other kit
 - `tenancy/multi/with/db-postgres/`, `tenancy/multi/with/db-sqlite/`: the `organizations` and `organization_members` tables, tenant helpers and the `TenancyRuntime` for each database (`tenancy/single/with/db-*` hold the no-op tenant helpers and `members`)
 - `tenancy/multi/with/framework-nextjs/`: the organization switcher, its server action and `POST /api/auth/organization`
 
@@ -222,16 +223,16 @@ Harness options: `--only <framework-ui-db-auth-tenancy>` (e.g. `nextjs-tailwind-
 - `client.ts` sets `PRAGMA journal_mode = WAL` and `PRAGMA foreign_keys = ON` for local files, then **verifies** foreign keys are on before any query runs (libSQL enables them on every pooled connection; if they are ever off, every query fails rather than skipping `ON DELETE CASCADE`). Write transactions are `BEGIN IMMEDIATE` with a 5 s busy timeout.
 - Schema parity with Postgres: ids are `text` with `crypto.randomUUID()`, booleans are `integer({ mode: "boolean" })`, timestamps are `integer({ mode: "timestamp_ms" })` (millisecond ordering; ties broken by `rowid`), and `audit_logs.changes` is `text({ mode: "json" })`. Malformed ids are rejected by `isUuid` before any query, exactly like Postgres.
 
-## Adding a new option (e.g. `ui/vanilla`)
+## Adding a new option (e.g. a new UI kit `ui/<id>`)
 
-1. Create `templates/ui/vanilla/template.json` with `"status": "beta"` and its dependencies.
+1. Create `templates/ui/<id>/template.json` with `"status": "beta"` and its dependencies.
 2. Implement **every** `UiKit` component in `files/src/ui/`, ending with `satisfies UiKit`, plus `files/src/ui/styles.css`. Read colors from `wardstack.config.ts` or the `--ws-*` variables (MUI: `createTheme` in `src/ui/mui-theme.ts`).
    - Keep **native form semantics**: a real `<fieldset disabled>`, a real `<select>` (MUI: `NativeSelect`), and `name`/`value`/`aria-*` on the real `<input>`, so `FormData`, disabled-fieldset submission and Playwright behave exactly like the other kits.
    - `LinkButton`, `TextLink` and `AppShell` receive `LinkComponent` (e.g. `next/link`) from **server** components. A component function cannot be passed into a `"use client"` component, so these must stay server-compatible: render `<LinkComponent>` there and put client-only styling inside it (see `ui/mui/files/src/ui/links.tsx`).
 3. Add pair folders for framework-specific glue (e.g. `with/framework-nextjs/`).
 4. Add `compatibleWith` to any adapter that cannot work with it yet.
 5. Remove it from `PLANNED` in `cli/src/registry.ts`.
-6. Iterate with `npm run test:fast -- --beta --only nextjs-vanilla-postgres-rbac-single`, then run `npm run test:full -- --beta --only nextjs-vanilla-postgres-rbac-single` (and `-multi`) until it passes, then set `"status": "stable"`. Without `--beta`, `--list-combos` and the harness include only stable adapters.
+6. Iterate with `npm run test:fast -- --beta --only nextjs-<id>-sqlite-rbac-single`, then run `npm run test:full -- --beta --only nextjs-<id>-sqlite-rbac-single` (and `-multi`) until it passes, then set `"status": "stable"`. Without `--beta`, `--list-combos` and the harness include only stable adapters.
 
 The same pattern applies to the other kinds:
 

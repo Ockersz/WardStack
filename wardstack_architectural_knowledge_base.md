@@ -52,7 +52,7 @@ WardStack is a **CLI scaffolder that assembles adapters**. It is not an npm runt
 | Axis | Released | Roadmap |
 |---|---|---|
 | `framework` | `nextjs` (App Router, full-stack) | `turborepo` (React + NestJS/Fastify), `tanstack` (TanStack Start), `hono` |
-| `ui` | `tailwind` (shadcn-style components), `mui` (Material UI) | `vanilla` |
+| `ui` | `tailwind` (shadcn-style components), `mui` (Material UI), `vanilla` (plain CSS, zero dependencies) | |
 | `db` | `postgres` (Drizzle ORM, default), `sqlite` (Drizzle ORM + libSQL, no Docker; Turso-ready) | `mysql`, `mongodb` |
 | `auth` | `rbac` (roles + permission matrix), `abac` (attribute policies, own rule evaluator) | `rebac` (OpenFGA / closure tables) |
 | `tenancy` | `single` (default), `multi` (organizations / branches) | |
@@ -120,6 +120,7 @@ Some code only makes sense for one combination. It lives in a pair folder inside
 - `auth/rbac/with/framework-nextjs/`: the Users and Role Matrix pages
 - `ui/tailwind/with/framework-nextjs/`: the PostCSS config
 - `ui/mui/with/framework-nextjs/`: the Emotion SSR cache provider for the App Router (`@mui/material-nextjs`)
+- `ui/vanilla` has no pair folder: plain CSS needs no framework glue
 - `tenancy/multi/with/db-postgres/` and `tenancy/multi/with/db-sqlite/`: the `organizations` and `organization_members` tables, `organization_id` helpers, and the membership checks for each database
 - `tenancy/multi/with/framework-nextjs/`: the organization switcher and `POST /api/auth/organization`
 

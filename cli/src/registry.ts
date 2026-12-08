@@ -56,7 +56,7 @@ export const PLANNED: Record<Kind, { id: string; label: string }[]> = {
     { id: "turborepo", label: "Turborepo (React + NestJS/Fastify API)" },
     { id: "tanstack", label: "TanStack Start" },
   ],
-  ui: [{ id: "vanilla", label: "Vanilla CSS" }],
+  ui: [],
   db: [
     { id: "mysql", label: "MySQL (Drizzle)" },
     { id: "mongodb", label: "MongoDB" },
@@ -70,7 +70,14 @@ export const PLANNED: Record<Kind, { id: string; label: string }[]> = {
 /** templates/ next to the published package, or at the repo root during development. */
 export function findTemplatesRoot(): string {
   const here = dirname(fileURLToPath(import.meta.url));
-  const candidates = [join(here, "..", "templates"), join(here, "..", "..", "templates")];
+  // Inside the repository (cli/src or cli/dist), the repo's templates/ is the source of truth:
+  // `npm pack` leaves a copy in cli/templates that would otherwise go stale silently.
+  // A published package has only the copy next to dist/.
+  const repoRoot = join(here, "..", "..");
+  const inRepo = existsSync(join(repoRoot, "cli", "package.json"));
+  const candidates = inRepo
+    ? [join(repoRoot, "templates"), join(here, "..", "templates")]
+    : [join(here, "..", "templates"), join(repoRoot, "templates")];
   const found = candidates.find((c) => existsSync(join(c, "core", "template.json")));
   if (!found) throw new Error(`WardStack templates not found. Looked in:\n  ${candidates.join("\n  ")}`);
   return found;

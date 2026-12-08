@@ -1,0 +1,8 @@
+{
+  "kind": "ui",
+  "id": "vanilla",
+  "label": "Vanilla CSS",
+  "hint": "Plain CSS with --ws-* variables, no CSS framework or component library",
+  "status": "stable",
+  "order": 2
+}

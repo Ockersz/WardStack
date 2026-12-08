@@ -198,6 +198,10 @@ describe("compose(): real templates", () => {
       "nextjs-tailwind-sqlite-abac-single",
       "nextjs-tailwind-sqlite-abac-multi",
       "nextjs-mui-sqlite-abac-multi",
+      "nextjs-vanilla-sqlite-rbac-single",
+      "nextjs-vanilla-sqlite-rbac-multi",
+      "nextjs-vanilla-sqlite-abac-multi",
+      "nextjs-vanilla-postgres-rbac-multi",
     ]) {
       assert.ok(ids.includes(id), `${id} should be a composable combination`);
     }
@@ -282,6 +286,16 @@ function checkUiKit(targetDir: string, ui: string) {
   } else if (ui === "tailwind") {
     assert.ok(deps.tailwindcss, "tailwindcss dependency");
     assert.ok(!deps["@mui/material"], "no MUI with Tailwind");
+  } else if (ui === "vanilla") {
+    const styling = Object.keys(deps).filter((d) => /^(@?tailwindcss|@tailwindcss\/|@mui\/|@emotion\/|postcss|styled-components|sass)/.test(d));
+    assert.deepEqual(styling, [], "vanilla CSS adds no styling dependency");
+    assert.ok(!existsSync(join(targetDir, "postcss.config.mjs")), "no PostCSS config with vanilla CSS");
+    assert.ok(!existsSync(join(targetDir, "src/ui/cache-provider.tsx")), "no MUI cache provider with vanilla CSS");
+    const css = read(targetDir, "src/ui/styles.css");
+    assert.doesNotMatch(css, /@import|@apply|@theme|@tailwind/, "plain CSS only");
+    for (const v of ["--ws-primary", "--ws-primary-foreground", "--ws-sidebar-bg", "--ws-sidebar-foreground", "--ws-radius", "--ws-table-cell-y"]) {
+      assert.ok(css.includes(`var(${v})`), `styles.css reads var(${v})`);
+    }
   }
 }
 
