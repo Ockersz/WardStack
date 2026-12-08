@@ -1,0 +1,12 @@
+{
+  "kind": "auth",
+  "id": "abac",
+  "label": "ABAC (attribute policies)",
+  "hint": "Policies grant resource:action permissions from user attributes (department, clearance, roles)",
+  "status": "stable",
+  "order": 1,
+  "compatibleWith": {
+    "db": ["postgres", "sqlite"],
+    "framework": ["nextjs"]
+  }
+}

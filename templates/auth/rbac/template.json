@@ -1,0 +1,12 @@
+{
+  "kind": "auth",
+  "id": "rbac",
+  "label": "RBAC (roles + permission matrix)",
+  "hint": "Users get roles, roles get resource:action permissions",
+  "status": "stable",
+  "order": 0,
+  "compatibleWith": {
+    "db": ["postgres", "sqlite"],
+    "framework": ["nextjs"]
+  }
+}

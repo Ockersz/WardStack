@@ -1,0 +1,262 @@
+// Browser test: drives the real forms (server actions) in a seeded app running in DEVELOPMENT mode.
+// Usage: node tests/browser.mjs http://localhost:3300 [--tenancy single|multi] [--auth rbac|abac]
+// Uses an installed Edge or Chrome via playwright-core (no browser download).
+import { chromium, request } from "playwright-core";
+
+const base = process.argv[2] ?? "http://localhost:3000";
+const tenancyArg = process.argv.indexOf("--tenancy");
+const tenancy = tenancyArg > 0 ? process.argv[tenancyArg + 1] : "single";
+const authArg = process.argv.indexOf("--auth");
+const auth = authArg > 0 ? process.argv[authArg + 1] : "rbac";
+const ACCESS_PAGE = auth === "abac" ? "/admin/policies" : "/admin/roles";
+const ACCESS_LINK = auth === "abac" ? "Policies" : "Roles & permissions";
+let passes = 0;
+let failures = 0;
+function check(name, ok, detail = "") {
+  if (ok) {
+    passes++;
+    console.log(`  ok   ${name}`);
+  } else {
+    failures++;
+    console.log(`  FAIL ${name}${detail ? `  -> ${detail}` : ""}`);
+  }
+}
+
+async function launch() {
+  for (const channel of ["msedge", "chrome"]) {
+    try {
+      return await chromium.launch({ channel, headless: true });
+    } catch {}
+  }
+  throw new Error("No installed Edge or Chrome found for playwright-core.");
+}
+
+const browser = await launch();
+const page = await browser.newPage();
+// `next dev` draws its indicator (a <nextjs-portal>) over the bottom-left corner,
+// where the sidebar's "Log out" button is. It is not part of the app: hide it so
+// clicks reach the page, whatever the UI kit's button sizes are.
+await page.addInitScript(() => {
+  document.addEventListener("DOMContentLoaded", () => {
+    const style = document.createElement("style");
+    style.textContent = "nextjs-portal { display: none !important; }";
+    document.head.appendChild(style);
+  });
+});
+page.setDefaultTimeout(60_000);
+page.setDefaultNavigationTimeout(120_000);
+
+const logout = async () => {
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.waitForURL("**/login");
+};
+const quickLogin = async (label) => {
+  await page.getByRole("button", { name: label, exact: true }).click();
+  await page.waitForURL("**/jobs");
+};
+
+/** RBAC: the Role Matrix (Owner is logged in). */
+async function roleMatrixChecks() {
+  await page.goto(`${base}/admin/roles`);
+  check("ADMIN column is locked", await page.getByLabel("ADMIN: jobs:view", { exact: true }).isDisabled());
+  const staffComplete = page.getByLabel("STAFF: jobs:complete", { exact: true });
+  check("STAFF has jobs:complete before", await staffComplete.isChecked());
+  await staffComplete.uncheck();
+  await page.getByRole("button", { name: "Save permissions" }).click();
+  await page.getByText("Permissions saved.").waitFor();
+  await page.reload();
+  check("matrix change persisted (STAFF lost jobs:complete)", !(await page.getByLabel("STAFF: jobs:complete", { exact: true }).isChecked()));
+  await page.getByLabel("STAFF: jobs:complete", { exact: true }).check();
+  await page.getByRole("button", { name: "Save permissions" }).click();
+  await page.getByText("Permissions saved.").waitFor();
+  await page.reload();
+  check("matrix change reverted", await page.getByLabel("STAFF: jobs:complete", { exact: true }).isChecked());
+}
+
+/** ABAC: attributes, the attribute policy, deny-overrides-allow and the locked policy (Owner is logged in, on /admin/users). */
+async function abacChecks(email, userName) {
+  await page.getByRole("link", { name: userName }).click();
+  await page.waitForURL(/\/admin\/users\/[0-9a-f-]{36}$/);
+  await page.getByLabel("Department").selectOption("finance");
+  await page.getByLabel("Clearance level").selectOption("3");
+  await page.getByRole("button", { name: "Save user" }).click();
+  await page.getByText("User saved.").waitFor();
+  await page.reload();
+  check("attributes saved (finance, clearance 3)", (await page.getByLabel("Department").inputValue()) === "finance" && (await page.getByLabel("Clearance level").inputValue()) === "3");
+
+  // The new user's effective permissions, from a separate cookie jar (the Owner stays logged in here).
+  const api = await request.newContext({ baseURL: base });
+  const caps = async () => (await (await api.get("/api/auth/me")).json()).capabilities ?? [];
+  const login = await api.post("/api/auth/login", { data: { email, password: "secret123" } });
+  check("new user can log in", login.ok(), String(login.status()));
+  const granted = await caps();
+  check("attribute policy grants jobs:edit_pricing on top of STAFF", granted.includes("jobs:edit_pricing") && granted.includes("jobs:complete") && !granted.includes("jobs:approve"), JSON.stringify(granted));
+
+  await page.goto(`${base}/admin/policies`);
+  check("locked super-role policy has no buttons", (await page.getByText("Role: ADMIN").first().isVisible()) && (await page.getByRole("button", { name: "Delete Role: ADMIN" }).count()) === 0);
+  await page.getByLabel("Name", { exact: true }).fill("Browser deny");
+  await page.getByLabel("Effect").selectOption("deny");
+  await page.getByLabel("jobs:complete", { exact: true }).check();
+  await page.getByLabel("Condition 1: attribute").selectOption("department");
+  await page.getByLabel("Condition 1: operator").selectOption("eq");
+  await page.getByLabel("Condition 1: value").fill("finance");
+  await page.getByRole("button", { name: "Create policy" }).click();
+  await page.getByText('Policy "Browser deny" created.').waitFor();
+  await page.getByRole("button", { name: "Deactivate Browser deny", exact: true }).waitFor();
+  check("deny policy created and listed", true);
+  const denied = await caps();
+  check("deny overrides allow (jobs:complete removed, the rest kept)", !denied.includes("jobs:complete") && denied.includes("jobs:view") && denied.includes("jobs:edit_pricing"), JSON.stringify(denied));
+
+  await page.getByRole("button", { name: "Deactivate Browser deny", exact: true }).click();
+  await page.getByRole("button", { name: "Activate Browser deny", exact: true }).waitFor();
+  const reactivated = await caps();
+  check("an inactive deny policy no longer applies", reactivated.includes("jobs:complete"), JSON.stringify(reactivated));
+  await page.getByRole("button", { name: "Delete Browser deny", exact: true }).click();
+  await page.getByRole("button", { name: "Delete Browser deny", exact: true }).waitFor({ state: "detached" });
+  check("policy deleted", (await page.getByRole("button", { name: "Activate Browser deny", exact: true }).count()) === 0);
+  await api.dispose();
+  await page.goto(`${base}/admin/users`);
+}
+
+try {
+  console.log(`Browser testing ${base}`);
+
+  // Login form
+  await page.goto(`${base}/login`);
+  check("quick login shown in development", await page.getByText("Quick login (development only)").isVisible());
+  await page.getByLabel("Email").fill("supervisor@demo.com");
+  await page.getByLabel("Password").fill("wrong-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("Invalid email or password.").waitFor();
+  check("wrong password shows an error", true);
+  check("email is kept after a failed login", (await page.getByLabel("Email").inputValue()) === "supervisor@demo.com");
+  await page.getByLabel("Password").fill("demo1234");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL("**/jobs");
+  check("supervisor logs in through the form", true);
+
+  // Create + edit a job (server actions)
+  await page.getByRole("link", { name: "New job" }).first().click();
+  await page.waitForURL("**/jobs/new");
+  await page.getByLabel("Title").fill("Browser test job");
+  await page.getByLabel("Customer").fill("Playwright Ltd");
+  await page.getByLabel("Address").fill("1 Automation Way");
+  await page.getByLabel("Assignee").selectOption({ label: "Fran Field" });
+  await page.getByLabel("Price (USD)").fill("150.50");
+  await page.getByRole("button", { name: "Create job" }).click();
+  await page.waitForURL(/\/jobs\/[0-9a-f-]{36}$/);
+  const jobUrl = page.url();
+  check("job created and redirected to its page", true);
+  check("price saved as 150.50", (await page.getByLabel("Price (USD)").inputValue()) === "150.50");
+  await page.getByLabel("Title").fill("Browser test job (edited)");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByText("Changes saved.").waitFor();
+  check("job edit saved", (await page.getByRole("heading", { level: 1 }).textContent())?.includes("(edited)"));
+
+  // Bypass the browser's own min="0" check to prove the server validates too.
+  await page.getByLabel("Price (USD)").evaluate((el) => el.removeAttribute("min"));
+  await page.getByLabel("Price (USD)").fill("-5");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByText("Please fix the highlighted fields.").waitFor();
+  check("invalid price shows the server's field error", await page.getByText("Enter a price like 120.00").isVisible());
+
+  // Staff: read-only fields, can complete
+  await logout();
+  await quickLogin("Field staff");
+  check("staff quick login works", true);
+  check("staff sidebar has no Users link", (await page.getByRole("link", { name: "Users" }).count()) === 0);
+  await page.goto(jobUrl);
+  check("staff sees both fieldsets disabled", (await page.locator("fieldset[disabled]").count()) === 2);
+  check("staff has no Save button", (await page.getByRole("button", { name: "Save changes" }).count()) === 0);
+  await page.getByRole("button", { name: "Mark as completed" }).click();
+  await page.getByText("Job marked as completed.").waitFor();
+  check("staff marks job completed", true);
+
+  // Supervisor approves
+  await logout();
+  await quickLogin("Supervisor");
+  await page.goto(jobUrl);
+  await page.getByRole("button", { name: "Approve job" }).click();
+  await page.getByText("Job approved.").waitFor();
+  await page.getByText("This job is approved and locked.").waitFor();
+  check("supervisor approves; job becomes locked", (await page.locator("fieldset[disabled]").count()) === 2);
+
+  await logout();
+  await quickLogin("Owner");
+  if (auth === "rbac") await roleMatrixChecks();
+
+  // Owner: create a user
+  const stamp = Date.now();
+  const email = `browser-${stamp}@demo.com`;
+  const userName = `Browser User ${stamp}`; // unique, so the test can run again on the same database
+  await page.goto(`${base}/admin/users/new`);
+  await page.getByLabel("Name").fill(userName);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("secret123");
+  await page.getByRole("button", { name: "Create user" }).click();
+  await page.waitForURL("**/admin/users");
+  check("new user appears in the list", await page.getByText(email).isVisible());
+  if (auth === "abac") await abacChecks(email, userName);
+
+  // Owner: audit log, filtered through the real GET form.
+  await page.getByRole("link", { name: "Audit log" }).click();
+  await page.waitForURL("**/admin/audit");
+  await page.getByLabel("Action").selectOption("user:create");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await page.waitForURL(/action=user%3Acreate/);
+  check("audit filter shows the new user's creation", await page.getByText(email).first().isVisible());
+  check("audit filter keeps the selected action", (await page.getByLabel("Action").inputValue()) === "user:create");
+  check("password never appears in the audit log", (await page.getByText("secret123").count()) === 0);
+  await page.getByLabel("Action").selectOption("roles:update");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await page.waitForURL(/action=roles%3Aupdate/);
+  if (auth === "abac") check("policy changes are in the audit log", await page.getByText("policy: Browser deny").first().isVisible());
+  else check("role matrix change is in the audit log", await page.getByText("-jobs:complete").first().isVisible());
+  await page.getByRole("link", { name: "Clear" }).click();
+  await page.waitForURL((url) => url.pathname.endsWith("/admin/audit") && !url.search);
+  check("Clear resets the filter", (await page.getByLabel("Action").inputValue()) === "");
+  await page.goto(`${base}/admin/users`);
+
+  // Owner cannot change their own access (nor, with ABAC, their own attributes)
+  await page.getByRole("link", { name: "Olivia Owner" }).click();
+  await page.waitForURL(/\/admin\/users\/[0-9a-f-]{36}$/);
+  check("own access fieldset is disabled", (await page.locator("fieldset[disabled]").count()) === (auth === "abac" ? 2 : 1));
+  if (tenancy === "multi") {
+    // Someone who also belongs to South: North's admin cannot change their name or password.
+    await page.goto(`${base}/admin/users`);
+    await page.getByRole("link", { name: "Sam Supervisor" }).click();
+    await page.waitForURL(/\/admin\/users\/[0-9a-f-]{36}$/);
+    check("profile of a member of another organization is locked", await page.getByLabel("Name").isDisabled());
+    check("their roles in this organization stay editable", !(await page.getByLabel("Active (can sign in)").isDisabled()));
+
+    // Organization switcher: ADMIN in North -> STAFF in South.
+    await page.goto(`${base}/jobs`);
+    check("organization switcher shown", await page.getByLabel("Organization").isVisible());
+    check("North shows North jobs", await page.getByText("Deep clean: 3-bed apartment").first().isVisible());
+    await page.getByLabel("Organization").selectOption({ label: "South Branch" });
+    await page.getByRole("button", { name: "Switch" }).click();
+    await page.getByText("South: kitchen deep clean").first().waitFor();
+    check("South shows only South jobs", (await page.getByText("Deep clean: 3-bed apartment").count()) === 0);
+    check("STAFF in South: no Users link", (await page.getByRole("link", { name: "Users" }).count()) === 0);
+    check(`STAFF in South: no ${ACCESS_LINK} link`, (await page.getByRole("link", { name: ACCESS_LINK }).count()) === 0);
+    await page.goto(`${base}${ACCESS_PAGE}`);
+    await page.waitForURL("**/forbidden");
+    check(`STAFF in South: ${ACCESS_PAGE} is forbidden`, true);
+    await page.goto(`${base}/jobs`);
+    await page.getByLabel("Organization").selectOption({ label: "North Branch" });
+    await page.getByRole("button", { name: "Switch" }).click();
+    await page.getByRole("link", { name: "Users" }).waitFor();
+    check("switching back to North restores admin links", true);
+  } else {
+    check("no organization switcher", (await page.getByLabel("Organization").count()) === 0);
+  }
+} catch (e) {
+  failures++;
+  console.log(`  FAIL unexpected error: ${e.message.split("\n")[0]}`);
+  await page.screenshot({ path: "browser-failure.png", fullPage: true }).catch(() => {});
+} finally {
+  await browser.close();
+}
+
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);

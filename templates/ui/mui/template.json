@@ -1,0 +1,16 @@
+{
+  "kind": "ui",
+  "id": "mui",
+  "label": "MUI (Material UI)",
+  "hint": "Material UI components themed from wardstack.config.ts",
+  "status": "stable",
+  "order": 1,
+  "compatibleWith": {
+    "framework": ["nextjs"]
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^9.6.0"
+  }
+}

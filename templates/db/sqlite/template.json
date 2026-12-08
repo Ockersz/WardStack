@@ -1,0 +1,32 @@
+{
+  "kind": "db",
+  "id": "sqlite",
+  "label": "SQLite (Drizzle ORM + libSQL)",
+  "hint": "A local file, no Docker. Also works with Turso",
+  "status": "stable",
+  "order": 1,
+  "compatibleWith": {
+    "auth": ["rbac", "abac"]
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11"
+  },
+  "scripts": {
+    "setup": "npm run db:generate && npm run db:migrate && npm run db:seed",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
+  },
+  "env": [
+    {
+      "key": "DATABASE_URL",
+      "example": "file:./data/%%DB_NAME%%.db",
+      "comment": "SQLite database. A local file (folder created on first use), or a Turso URL (libsql://...) with DATABASE_AUTH_TOKEN."
+    }
+  ],
+  "gitignore": ["data/", "*.db", "*.db-wal", "*.db-shm"]
+}

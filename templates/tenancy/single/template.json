@@ -1,0 +1,12 @@
+{
+  "kind": "tenancy",
+  "id": "single",
+  "label": "Single organization",
+  "hint": "One company per deployment (simplest)",
+  "status": "stable",
+  "order": 0,
+  "compatibleWith": {
+    "db": ["postgres", "sqlite"],
+    "framework": ["nextjs"]
+  }
+}

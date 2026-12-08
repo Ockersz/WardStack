@@ -1,0 +1,35 @@
+{
+  "name": "create-wardstack",
+  "version": "0.1.0",
+  "description": "Scaffold a full-stack app with auth, permission-based access control, admin pages and single-file branding.",
+  "type": "module",
+  "bin": {
+    "create-wardstack": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "dev": "tsx src/index.ts",
+    "prepack": "npm run build && node scripts/copy-templates.mjs"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "picocolors": "^1.1.1"
+  },
+  "keywords": [
+    "create",
+    "scaffold",
+    "boilerplate",
+    "nextjs",
+    "rbac",
+    "admin",
+    "auth"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,8 @@
+node_modules/
+.tmp/
+.vscode/
+cli/dist/
+cli/templates/
+*.tgz
+*.log
+.DS_Store

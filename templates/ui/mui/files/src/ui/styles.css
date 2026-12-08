@@ -1,0 +1,36 @@
+/*
+ * Base styles for the MUI adapter. Components are styled by MUI's theme
+ * (built from wardstack.config.ts); brand values arrive as --ws-* variables
+ * (injected by <ThemeProvider>). Never hardcode brand colors here.
+ */
+:focus-visible {
+  outline: 2px solid var(--ws-primary);
+  outline-offset: 2px;
+}
+
+/* Links: the <a> comes from the framework; its look comes from an MUI-themed face inside it. */
+.ws-link {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  border-radius: var(--ws-radius);
+}
+.ws-nav-link {
+  display: block;
+}
+
+/*
+ * Controls inside a disabled native <fieldset> are disabled by the browser
+ * (and not submitted), but MUI only styles its own `disabled` prop.
+ * Mirror the disabled look for them.
+ */
+fieldset:disabled .MuiInputBase-root,
+fieldset:disabled .MuiCheckbox-root,
+fieldset:disabled .MuiButton-root {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+fieldset:disabled .MuiInputBase-input,
+fieldset:disabled .MuiNativeSelect-select {
+  cursor: not-allowed;
+}

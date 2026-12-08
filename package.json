@@ -1,0 +1,27 @@
+{
+  "name": "wardstack-monorepo",
+  "private": true,
+  "description": "WardStack: adapter-based full-stack scaffolder (npx create-wardstack)",
+  "workspaces": [
+    "cli"
+  ],
+  "scripts": {
+    "create": "tsx cli/src/index.ts",
+    "build:cli": "npm run build --workspace create-wardstack",
+    "typecheck:cli": "tsc -p cli --noEmit && tsc -p cli/tsconfig.test.json",
+    "test:cli": "tsx --test \"cli/test/*.test.ts\"",
+    "test:fast": "node scripts/test-combos.mjs --no-build",
+    "test:combos": "node scripts/test-combos.mjs",
+    "test:e2e": "node scripts/test-combos.mjs --e2e",
+    "test:full": "node scripts/test-combos.mjs --e2e --browser"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}

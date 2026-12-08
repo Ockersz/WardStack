@@ -1,0 +1,46 @@
+"use client";
+
+import { useActionState } from "react";
+import type { FormState } from "@/server/form-state";
+import { Alert, Button, Card, Inline, Stack, Text } from "@/ui";
+import type { JobStatus } from "@/wardstack/contracts";
+import { Can } from "@/wardstack/react/can";
+import { approveJobAction, completeJobAction } from "./actions";
+
+/** Complete / approve buttons. <Can> hides them; the service enforces the same rules. */
+export function JobWorkflow({ jobId, status }: { jobId: string; status: JobStatus }) {
+  const [completeState, complete, completing] = useActionState<FormState>(completeJobAction.bind(null, jobId), {});
+  const [approveState, approve, approving] = useActionState<FormState>(approveJobAction.bind(null, jobId), {});
+  const state = approveState.error || approveState.success ? approveState : completeState;
+
+  const next =
+    status === "SCHEDULED" ? (
+      <Can do="jobs:complete" fallback={<Text tone="muted">Waiting for the assignee to complete it.</Text>}>
+        <form action={complete}>
+          <Button type="submit" disabled={completing}>
+            Mark as completed
+          </Button>
+        </form>
+      </Can>
+    ) : status === "COMPLETED" ? (
+      <Can do="jobs:approve" fallback={<Text tone="muted">Waiting for a supervisor to approve it.</Text>}>
+        <form action={approve}>
+          <Button type="submit" disabled={approving}>
+            Approve job
+          </Button>
+        </form>
+      </Can>
+    ) : (
+      <Text tone="muted">Approved. No further steps.</Text>
+    );
+
+  return (
+    <Card title="Workflow" description="Scheduled → Completed → Approved">
+      <Stack gap="sm">
+        {state.error && <Alert tone="danger">{state.error}</Alert>}
+        {state.success && <Alert tone="success">{state.success}</Alert>}
+        <Inline>{next}</Inline>
+      </Stack>
+    </Card>
+  );
+}

@@ -1,0 +1,58 @@
+{
+  "kind": "core",
+  "id": "core",
+  "label": "WardStack core",
+  "status": "stable",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/vitest.mjs run",
+    "db:seed": "tsx scripts/seed.ts"
+  },
+  "env": [
+    {
+      "key": "JWT_SECRET",
+      "example": "replace-with-at-least-32-random-characters",
+      "generate": "secret",
+      "comment": "Signs session tokens. At least 32 characters. Never commit the real value."
+    },
+    {
+      "key": "SESSION_TTL_HOURS",
+      "example": "8",
+      "comment": "How long a login session lasts."
+    },
+    {
+      "key": "SEED_DEMO",
+      "example": "true",
+      "comment": "npm run db:seed creates demo users and jobs when true. Ignored in production."
+    },
+    {
+      "key": "ADMIN_EMAIL",
+      "example": "",
+      "comment": "Optional: npm run db:seed creates this ADMIN user if it does not exist (use for production)."
+    },
+    {
+      "key": "ADMIN_PASSWORD",
+      "example": "",
+      "comment": "Optional: password for ADMIN_EMAIL. At least 8 characters."
+    }
+  ],
+  "gitignore": [
+    "node_modules/",
+    ".env",
+    ".env*.local",
+    "*.log",
+    ".DS_Store",
+    "coverage/"
+  ]
+}

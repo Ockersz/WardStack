@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/*
+ * Brand tokens come from wardstack.config.ts as --ws-* variables
+ * (injected by <ThemeProvider>). Map them into Tailwind's theme so
+ * components use bg-primary, rounded-ws, etc. Never hardcode brand colors.
+ */
+@theme inline {
+  --color-primary: var(--ws-primary);
+  --color-primary-foreground: var(--ws-primary-foreground);
+  --color-sidebar: var(--ws-sidebar-bg);
+  --color-sidebar-foreground: var(--ws-sidebar-foreground);
+  --color-accent: var(--ws-accent);
+  --radius-ws: var(--ws-radius);
+  --spacing-cell-y: var(--ws-table-cell-y);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ws-primary);
+    outline-offset: 2px;
+  }
+}

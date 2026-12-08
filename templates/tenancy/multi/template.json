@@ -1,0 +1,20 @@
+{
+  "kind": "tenancy",
+  "id": "multi",
+  "label": "Multi-tenant (organizations / branches)",
+  "hint": "Isolated data per organization, one login with roles per organization",
+  "status": "stable",
+  "order": 1,
+  "compatibleWith": {
+    "db": ["postgres", "sqlite"],
+    "auth": ["rbac", "abac"],
+    "framework": ["nextjs"]
+  },
+  "env": [
+    {
+      "key": "ADMIN_ORGANIZATION",
+      "example": "Head office",
+      "comment": "Organization that ADMIN_EMAIL is created in (multi-tenant)."
+    }
+  ]
+}

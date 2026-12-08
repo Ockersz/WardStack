@@ -1,0 +1,22 @@
+{
+  "kind": "framework",
+  "id": "nextjs",
+  "label": "Next.js (App Router, full-stack)",
+  "hint": "One app: pages, server actions and API routes",
+  "status": "stable",
+  "dependencies": {
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "gitignore": [".next/", "out/", "next-env.d.ts", "*.tsbuildinfo"]
+}

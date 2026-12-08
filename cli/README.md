@@ -1,0 +1,41 @@
+# create-wardstack
+
+Scaffold a full-stack app that already has login, permission-based access control, admin pages for users and roles, and one-file branding.
+
+```bash
+npx create-wardstack my-app
+cd my-app
+npm run setup   # starts the database (Postgres in Docker, or a SQLite file), creates tables, seeds demo data
+npm run dev
+```
+
+Sign in at http://localhost:3000 as `admin@demo.com` / `demo1234`, or use the one-click role switcher on the login page (development only).
+
+## Choose your stack
+
+| | Available | Coming |
+|---|---|---|
+| Framework | Next.js | Turborepo, TanStack Start |
+| UI | Tailwind CSS, MUI (Material UI) | vanilla CSS |
+| Database | PostgreSQL (Drizzle), SQLite (Drizzle + libSQL, no Docker) | MySQL, MongoDB |
+| Authorization | RBAC, ABAC | ReBAC |
+| Tenancy | Single organization, multi-tenant | |
+
+Non-interactive:
+
+```bash
+npx create-wardstack my-app --brand "SparkleClean Ops" --color "#0f766e" \
+  --framework nextjs --ui tailwind --db postgres --auth rbac --tenancy single --yes
+```
+
+Add `--multi-tenant` (same as `--tenancy multi`) for organizations or branches with isolated data. One login can hold different roles in each organization and switch between them.
+
+## What you get
+
+- Login with HttpOnly, SameSite=Strict session cookies.
+- `resource:action` permissions enforced on the server for every page, server action and API route.
+- A `<Can do="...">` component for the UI, which mirrors the server rules.
+- Field-level rules: for example, only users with `jobs:edit_pricing` can change a price. The field is disabled in the form and rejected by the server.
+- Admin pages: Users and a Role-Permission Matrix. Permission changes need no redeploy.
+- `wardstack.config.ts`: change the brand name and colors in one place.
+- A working "Service Jobs" module to copy from, with Owner, Supervisor and Field staff roles.
