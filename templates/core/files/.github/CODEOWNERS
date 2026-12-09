@@ -1,0 +1,26 @@
+# Code owners for the files that define this app's security model.
+#
+# SETUP (required, once):
+#   1. Replace @your-org/security-reviewers below with your GitHub team
+#      (@org/team) or username (@name). Until you do, GitHub shows this file
+#      as having errors and no review is required.
+#   2. GitHub > Settings > Branches (or Rules) > protect `main`:
+#        - Require a pull request before merging
+#        - Require review from Code Owners
+#        - Require status checks to pass: "verify" (.github/workflows/ci.yml)
+#
+# Why: a change by a contributor or an AI coding agent must not be able to
+# weaken permissions, sessions, rate limiting, the audit log, tenant isolation
+# or the security check itself without a review by someone who owns them.
+# Every path below must exist (the WardStack tests check this).
+
+/.github/                       @your-org/security-reviewers
+/scripts/check-security.mjs     @your-org/security-reviewers
+/AGENTS.md                      @your-org/security-reviewers
+/permissions.config.ts          @your-org/security-reviewers
+/src/wardstack/permissions.ts   @your-org/security-reviewers
+/src/wardstack/session.ts       @your-org/security-reviewers
+/src/wardstack/rate-limit.ts    @your-org/security-reviewers
+/src/wardstack/audit.ts         @your-org/security-reviewers
+/src/server/guard.ts            @your-org/security-reviewers
+/src/tenancy/scope.ts           @your-org/security-reviewers

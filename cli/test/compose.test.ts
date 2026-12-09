@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
@@ -202,9 +203,23 @@ describe("compose(): real templates", () => {
       "nextjs-vanilla-sqlite-rbac-multi",
       "nextjs-vanilla-sqlite-abac-multi",
       "nextjs-vanilla-postgres-rbac-multi",
+      "tanstack-tailwind-sqlite-rbac-single",
+      "tanstack-tailwind-sqlite-rbac-multi",
+      "tanstack-vanilla-sqlite-rbac-multi",
+      "tanstack-tailwind-postgres-rbac-multi",
     ]) {
       assert.ok(ids.includes(id), `${id} should be a composable combination`);
     }
+  });
+  it("offers TanStack Start (beta) only with RBAC and the Tailwind or vanilla kit", () => {
+    const tanstack = listCombos(loadAdapters(templatesRoot), ["stable", "beta"]).filter((c) => c.framework === "tanstack");
+    assert.ok(tanstack.length > 0);
+    for (const c of tanstack) {
+      assert.equal(c.auth, "rbac");
+      assert.ok(["tailwind", "vanilla"].includes(c.ui), `${c.ui} is not supported with TanStack Start yet`);
+    }
+    const stableIds = listCombos(loadAdapters(templatesRoot), ["stable"]).map((c) => c.framework);
+    assert.ok(!stableIds.includes("tanstack"), "TanStack Start stays beta until the Architect review");
   });
   for (const combo of listCombos(loadAdapters(templatesRoot), ["stable", "beta"])) {
     it(`composes ${Object.values(combo).join("-")} with no collisions and no leftover tokens`, () => {
@@ -219,30 +234,161 @@ describe("compose(): real templates", () => {
       for (const required of ["package.json", ".env", ".env.example", ".gitignore", "wardstack.json", "AGENTS.md", "wardstack.config.ts", "permissions.config.ts"]) {
         assert.ok(existsSync(join(targetDir, required)), required);
       }
-      checkTenancyArtifacts(targetDir, combo.tenancy);
+      const paths = PATHS[combo.framework];
+      assert.ok(paths, `known page paths for framework ${combo.framework}`);
+      checkFramework(targetDir, combo.framework, combo.ui);
+      checkTenancyArtifacts(targetDir, combo.tenancy, paths);
       checkUiKit(targetDir, combo.ui);
       checkDb(targetDir, combo.db);
-      checkAuth(targetDir, combo.auth);
+      checkAuth(targetDir, combo.auth, paths);
+      checkCi(targetDir);
+      const security = spawnSync(process.execPath, [join(targetDir, "scripts", "check-security.mjs"), targetDir], { encoding: "utf8" });
+      assert.equal(security.status, 0, `npm run check:security fails on the generated project:
+${security.stdout}${security.stderr}`);
     });
   }
 });
 
+/** Security-critical files that must stay owned by reviewers in every generated project. */
+const REQUIRED_CODEOWNERS = [
+  "/.github/",
+  "/scripts/check-security.mjs",
+  "/AGENTS.md",
+  "/permissions.config.ts",
+  "/src/wardstack/permissions.ts",
+  "/src/wardstack/session.ts",
+  "/src/wardstack/rate-limit.ts",
+  "/src/wardstack/audit.ts",
+  "/src/server/guard.ts",
+  "/src/tenancy/scope.ts",
+];
+
+/** CI runs the security gate with a read-only token; CODEOWNERS protects files that exist. */
+function checkCi(targetDir: string) {
+  const ci = read(targetDir, ".github/workflows/ci.yml");
+  const pkg = JSON.parse(read(targetDir, "package.json")) as { scripts: Record<string, string> };
+
+  // Triggers: every pull request and pushes to main; never pull_request_target.
+  assert.match(ci, /^on:\s*\n\s+push:\s*\n\s+branches:\s*\[main\]\s*\n\s+pull_request:\s*$/m, "runs on push to main and on every pull_request");
+  assert.doesNotMatch(ci.replace(/#.*$/gm, ""), /pull_request_target/, "no pull_request_target");
+
+  // Least privilege: one top-level permissions block, read-only, and no job may widen it.
+  assert.match(ci, /^permissions:\s*\n\s+contents:\s*read\s*$/m, "permissions: contents: read");
+  assert.equal(ci.match(/^\s*permissions:/gm)?.length, 1, "no job-level permissions");
+  assert.doesNotMatch(ci.replace(/#.*$/gm, ""), /:\s*write\b|write-all/, "no write permission");
+  assert.doesNotMatch(ci.replace(/#.*$/gm, ""), /\bsecrets\b/, "needs no secrets");
+  assert.match(ci, /persist-credentials:\s*false/);
+  assert.match(ci, /node-version:\s*(2[0-9])\b/);
+  assert.match(ci, /cache:\s*npm/);
+
+  // The gate, in order, and every npm script it runs exists in this project.
+  const runs = [...ci.matchAll(/^\s*run:\s*(.+)$/gm)].map((m) => m[1]!.trim());
+  assert.deepEqual(runs, ["npm ci", "npm run check:security", "npm run typecheck", "npm test", "npm run build"]);
+  for (const script of ["check:security", "typecheck", "test", "build"]) assert.ok(pkg.scripts[script], `package.json has "${script}"`);
+
+  // CODEOWNERS: the required paths are owned, and every listed path exists (no drift).
+  const rules = read(targetDir, ".github/CODEOWNERS")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"))
+    .map((l) => l.split(/\s+/));
+  for (const [path, ...owners] of rules) {
+    assert.ok(path!.startsWith("/"), `${path} is anchored at the repository root`);
+    assert.ok(owners.length > 0 && owners.every((o) => /^@[\w.-]+(\/[\w.-]+)?$/.test(o)), `${path} has an owner`);
+    const rel = path!.replace(/^\//, "").replace(/\/$/, "");
+    assert.ok(existsSync(join(targetDir, rel)), `CODEOWNERS lists ${path}, which does not exist in the generated project`);
+    if (path!.endsWith("/")) assert.ok(statSync(join(targetDir, rel)).isDirectory(), `${path} is a folder`);
+  }
+  const listed = rules.map((r) => r[0]);
+  for (const required of REQUIRED_CODEOWNERS) assert.ok(listed.includes(required), `CODEOWNERS protects ${required}`);
+
+  // Dependabot keeps both the npm packages and the CI actions current, with a cooldown.
+  const dependabot = read(targetDir, ".github/dependabot.yml").replace(/#.*$/gm, "");
+  assert.match(dependabot, /^version:\s*2\s*$/m);
+  const entries = dependabot.split(/^\s*- package-ecosystem:\s*/m).slice(1);
+  const byEcosystem = new Map(entries.map((e) => [e.split(/\s/)[0]!, e]));
+  assert.deepEqual([...byEcosystem.keys()].sort(), ["github-actions", "npm"]);
+  for (const [ecosystem, entry] of byEcosystem) {
+    assert.match(entry, /^\s*directory:\s*\/\s*$/m, `${ecosystem} watches the project root`);
+    assert.match(entry, /^\s*interval:\s*(daily|weekly|monthly)\s*$/m, `${ecosystem} has a schedule`);
+    assert.match(entry, /^\s*default-days:\s*[1-9]\d*\s*$/m, `${ecosystem} waits before adopting new releases`);
+  }
+  // The TypeScript major stays pinned while TypeScript 7 is untested.
+  const ts = JSON.parse(read(targetDir, "package.json")).devDependencies?.typescript as string;
+  assert.match(ts, /^\^5\./);
+  assert.match(byEcosystem.get("npm")!, /dependency-name:\s*typescript\s*\n\s*update-types:\s*\["version-update:semver-major"\]/);
+}
+
+/** Where each framework adapter puts the pages and endpoints the checks below look for. */
+interface FrameworkPaths {
+  users: string;
+  userEdit: string;
+  roles: string;
+  policies: string;
+  policyActions: string;
+  organizationEndpoint: string;
+  switchSymbol: RegExp;
+}
+const PATHS: Record<string, FrameworkPaths> = {
+  nextjs: {
+    users: "src/app/(app)/admin/users/page.tsx",
+    userEdit: "src/app/(app)/admin/users/[id]/page.tsx",
+    roles: "src/app/(app)/admin/roles/page.tsx",
+    policies: "src/app/(app)/admin/policies/page.tsx",
+    policyActions: "src/app/(app)/admin/policies/actions.ts",
+    organizationEndpoint: "src/app/api/auth/organization/route.ts",
+    switchSymbol: /switchOrganizationAction/,
+  },
+  tanstack: {
+    users: "src/routes/_app/admin/users/index.tsx",
+    userEdit: "src/routes/_app/admin/users/$id.tsx",
+    roles: "src/routes/_app/admin/roles.tsx",
+    policies: "src/routes/_app/admin/policies.tsx",
+    policyActions: "src/app/admin/policies.functions.ts",
+    organizationEndpoint: "src/routes/api/auth/organization.ts",
+    switchSymbol: /switchOrganizationFn/,
+  },
+};
+
+/** The selected framework brings its own build setup, and nothing of the other framework. */
+function checkFramework(targetDir: string, framework: string, ui: string) {
+  const pkg = JSON.parse(read(targetDir, "package.json")) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; scripts?: Record<string, string> };
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  const has = (f: string) => existsSync(join(targetDir, f));
+  if (framework === "nextjs") {
+    assert.ok(deps.next, "next dependency");
+    assert.ok(has("next.config.ts") && has("src/proxy.ts"), "Next.js config and proxy");
+    assert.deepEqual(Object.keys(deps).filter((d) => d.startsWith("@tanstack/") || d === "vite"), [], "no TanStack or Vite with Next.js");
+    assert.ok(!has("vite.config.mts") && !has("src/routes"), "no TanStack files with Next.js");
+  } else if (framework === "tanstack") {
+    for (const d of ["@tanstack/react-start", "@tanstack/react-router", "vite", "srvx"]) assert.ok(deps[d], `${d} dependency`);
+    assert.ok(!deps.next, "no next with TanStack Start");
+    for (const f of ["vite.config.mts", "vite.ui.mts", "src/router.tsx", "src/start.ts", "src/server-entry.ts", "src/server/guard.ts", "src/routes/__root.tsx", "scripts/serve.mjs", "scripts/routes.mjs"]) {
+      assert.ok(has(f), f);
+    }
+    assert.ok(!has("next.config.ts") && !has("src/proxy.ts") && !has("postcss.config.mjs"), "no Next.js files with TanStack Start");
+    assert.match(pkg.scripts?.pretypecheck ?? "", /routes\.mjs/, "route tree is generated before typecheck");
+    if (ui === "tailwind") assert.ok(deps["@tailwindcss/vite"], "Tailwind Vite plugin from the pair folder");
+    else assert.ok(!deps["@tailwindcss/vite"], "no Tailwind plugin without Tailwind");
+  }
+}
+
 /** The selected auth model brings its own schema, store and admin pages, and nothing of the other model. */
-function checkAuth(targetDir: string, auth: string) {
+function checkAuth(targetDir: string, auth: string, paths: FrameworkPaths) {
   const index = read(targetDir, "src/server/authz/index.ts");
   assert.match(index, /export const authz = /);
   assert.match(index, /export const authzNavItems/);
-  for (const f of ["src/server/authz/model.ts", "src/server/authz/store-contract.ts", "src/server/authz/store.ts", "src/server/authz/model.test.ts", "src/app/(app)/admin/users/page.tsx", "src/app/(app)/admin/users/[id]/page.tsx"]) {
+  for (const f of ["src/server/authz/model.ts", "src/server/authz/store-contract.ts", "src/server/authz/store.ts", "src/server/authz/model.test.ts", paths.users, paths.userEdit]) {
     assert.ok(existsSync(join(targetDir, f)), f);
   }
   const has = (f: string) => existsSync(join(targetDir, f));
   if (auth === "abac") {
-    for (const f of ["src/server/authz/evaluator.ts", "src/server/db/schema/abac.ts", "src/app/(app)/admin/policies/page.tsx", "src/app/(app)/admin/policies/actions.ts"]) assert.ok(has(f), f);
-    for (const f of ["src/server/db/schema/rbac.ts", "src/app/(app)/admin/roles/page.tsx"]) assert.ok(!has(f), `no ${f} with ABAC`);
+    for (const f of ["src/server/authz/evaluator.ts", "src/server/db/schema/abac.ts", paths.policies, paths.policyActions]) assert.ok(has(f), f);
+    for (const f of ["src/server/db/schema/rbac.ts", paths.roles]) assert.ok(!has(f), `no ${f} with ABAC`);
     assert.match(index, /\/admin\/policies/);
   } else if (auth === "rbac") {
-    for (const f of ["src/server/db/schema/rbac.ts", "src/app/(app)/admin/roles/page.tsx"]) assert.ok(has(f), f);
-    for (const f of ["src/server/authz/evaluator.ts", "src/server/db/schema/abac.ts", "src/app/(app)/admin/policies/page.tsx"]) assert.ok(!has(f), `no ${f} with RBAC`);
+    for (const f of ["src/server/db/schema/rbac.ts", paths.roles]) assert.ok(has(f), f);
+    for (const f of ["src/server/authz/evaluator.ts", "src/server/db/schema/abac.ts", paths.policies]) assert.ok(!has(f), `no ${f} with RBAC`);
   }
 }
 
@@ -302,17 +448,17 @@ function checkUiKit(targetDir: string, ui: string) {
 const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 /** Single-tenant output must contain no trace of organizations; multi-tenant output must have all of them. */
-function checkTenancyArtifacts(targetDir: string, tenancy: string) {
+function checkTenancyArtifacts(targetDir: string, tenancy: string, paths: FrameworkPaths) {
   const sources = walk(targetDir)
     .filter((f) => /\.(ts|tsx)$/.test(f))
     .map((f) => ({ rel: relative(targetDir, f).split(sep).join("/"), text: stripComments(readFileSync(f, "utf8")) }));
   const has = (re: RegExp) => sources.filter((s) => re.test(s.text)).map((s) => s.rel);
   const schema = sources.filter((s) => s.rel.startsWith("src/server/db/schema/")).map((s) => s.text).join("\n");
-  const switcher = existsSync(join(targetDir, "src/app/api/auth/organization/route.ts"));
+  const switcher = existsSync(join(targetDir, paths.organizationEndpoint));
   if (tenancy === "single") {
     assert.doesNotMatch(schema, /organizations|organization_id/, "single-tenant schema has no organization tables or columns");
     assert.deepEqual(has(/organization_id|(pg|sqlite)Table\(\s*"organizations/), [], "no organization_id anywhere");
-    assert.deepEqual(has(/switchOrganizationAction/), [], "no organization switcher");
+    assert.deepEqual(has(paths.switchSymbol), [], "no organization switcher");
     assert.equal(switcher, false, "no organization switch endpoint");
     assert.match(read(targetDir, "src/tenancy/scope.ts"), /TENANCY: TenancyMode = "single"/);
   } else {
@@ -320,6 +466,7 @@ function checkTenancyArtifacts(targetDir: string, tenancy: string) {
     assert.match(schema, /(pg|sqlite)Table\(\s*"organization_members"/);
     assert.match(read(targetDir, "src/server/db/tenant.ts"), /(uuid|text)\("organization_id"\)\s*\.notNull\(\)/);
     assert.ok(switcher, "organization switch endpoint");
+    assert.ok(has(paths.switchSymbol).length > 0, "organization switcher");
     assert.ok(existsSync(join(targetDir, "src/tenancy/isolation.test.ts")), "isolation tests");
     assert.match(read(targetDir, ".env.example"), /ADMIN_ORGANIZATION=/);
   }

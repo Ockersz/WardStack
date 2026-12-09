@@ -20,7 +20,7 @@ export interface ComposeOptions {
 }
 
 const TEXT_EXTENSIONS = new Set([
-  ".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".md", ".css", ".yml", ".yaml", ".html", ".txt", ".sql", ".svg", "",
+  ".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".json", ".md", ".css", ".yml", ".yaml", ".html", ".txt", ".sql", ".svg", "",
 ]);
 const TOKEN = /%%([A-Z][A-Z0-9_]*)%%/g;
 

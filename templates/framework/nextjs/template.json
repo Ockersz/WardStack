@@ -4,6 +4,7 @@
   "label": "Next.js (App Router, full-stack)",
   "hint": "One app: pages, server actions and API routes",
   "status": "stable",
+  "order": 0,
   "dependencies": {
     "next": "^16.5.1",
     "react": "^19.3.1",

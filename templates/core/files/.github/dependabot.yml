@@ -1,0 +1,44 @@
+# Dependabot: weekly pull requests that keep npm packages and the GitHub
+# Actions used by .github/workflows/ci.yml up to date. Each one runs CI (the
+# security check, typecheck, tests and build) before anyone merges it.
+#
+# Security fixes for known vulnerabilities come separately and right away:
+# turn on "Dependabot security updates" in GitHub > Settings > Code security.
+#
+# This file is listed in .github/CODEOWNERS: changing it needs a security review.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Wait before adopting a new release, so a compromised one is usually
+    # caught and pulled before it reaches this project.
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    # Minor and patch updates arrive as one pull request; majors one by one.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Pinned to TypeScript 5.x: TypeScript 7 (the native port) is not yet
+      # tested with this stack. Remove this once it is.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: deps
+      prefix-development: deps-dev

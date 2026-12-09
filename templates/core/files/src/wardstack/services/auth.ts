@@ -63,6 +63,7 @@ export function createAuthService(store: DataStore, authz: AuthModel, tenancy: T
      * Revokes every session of this user (server-side): the next request with
      * any token signed before now is treated as logged out.
      */
+    // wardstack-allow service-permission: acts only on the caller's own session; every signed-in user may log out.
     async logout(actor: Actor, clientKey?: string): Promise<void> {
       await store.users.bumpTokenVersion(actor.userId);
       await store.audit.record(actor.scope, auditBy(actor, { action: "auth:logout", resourceType: "session", ipAddress: clientKey ?? null }));
@@ -100,6 +101,7 @@ export function createAuthService(store: DataStore, authz: AuthModel, tenancy: T
      * Context switch. Verifies membership on the server; the caller must then
      * issue a NEW session cookie for the returned actor.
      */
+    // wardstack-allow service-permission: the check is the membership lookup below (403 for non-members).
     async switchOrganization(actor: Actor, organizationId: unknown, clientKey?: string): Promise<Actor> {
       if (typeof organizationId !== "string" || !organizationId) {
         throw new ValidationError({ organizationId: "Choose an organization." });

@@ -54,7 +54,6 @@ export interface Adapter {
 export const PLANNED: Record<Kind, { id: string; label: string }[]> = {
   framework: [
     { id: "turborepo", label: "Turborepo (React + NestJS/Fastify API)" },
-    { id: "tanstack", label: "TanStack Start" },
   ],
   ui: [],
   db: [

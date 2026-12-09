@@ -41,9 +41,24 @@ Demo logins (password `demo1234`, development only). The login page also has one
 |---|---|
 | `npm run dev` / `build` / `start` | Run the app |
 | `npm run typecheck` | TypeScript check |
-| `npm test` | Unit tests (services, permissions) |
+| `npm test` | Security check, then unit tests (services, permissions) |
+| `npm run check:security` | Static security rules (see AGENTS.md): role checks, permission checks in services, data access, styling, tenant scope, audit log |
 | `npm run db:seed` | Sync `permissions.config.ts` into the database (idempotent) |
 | `npm run db:generate` / `db:migrate` | Create / apply migrations |
+
+## CI and code owners
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm ci`, the security check, typecheck, unit tests and the production build. It needs no database and no secrets, and its token can only read the repository.
+
+`.github/dependabot.yml` opens weekly pull requests for npm packages and for the actions CI uses (minor and patch updates grouped, each new release held back 7 days, majors 30). Each one must pass CI like any other change. For immediate fixes of known vulnerabilities, also turn on "Dependabot security updates" in GitHub > Settings > Code security.
+
+`.github/CODEOWNERS` lists the files that define the security model (permissions, sessions, rate limiting, the audit log, tenant scope, the security check, this CI and `AGENTS.md`). To make both binding, once:
+
+1. In `.github/CODEOWNERS`, replace `@your-org/security-reviewers` with your GitHub team (`@org/team`) or username.
+2. Commit `package-lock.json` (`npm ci` needs it).
+3. In GitHub > Settings > Branches (or Rules), protect `main`: require a pull request, **require review from Code Owners**, and **require the `verify` status check**.
+
+Then no change by a contributor or an AI coding agent can weaken those files, or merge with a failing security check, without a review by their owners.
 
 ## Production
 

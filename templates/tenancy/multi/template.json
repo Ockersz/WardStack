@@ -8,7 +8,7 @@
   "compatibleWith": {
     "db": ["postgres", "sqlite"],
     "auth": ["rbac", "abac"],
-    "framework": ["nextjs"]
+    "framework": ["nextjs", "tanstack"]
   },
   "env": [
     {

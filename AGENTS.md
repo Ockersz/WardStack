@@ -21,7 +21,7 @@ Developers pick a framework, a UI kit, a database, an auth model and a tenancy m
 
 | Kind | Released (stable) | Planned |
 |---|---|---|
-| framework | `nextjs` | `turborepo`, `tanstack` |
+| framework | `nextjs`; `tanstack` (beta: RBAC with Tailwind or vanilla only) | `turborepo` |
 | ui | `tailwind` (default), `mui`, `vanilla` (plain CSS, no dependencies) | |
 | db | `postgres` (default), `sqlite` (Drizzle; libSQL, no Docker) | `mysql`, `mongodb` |
 | auth | `rbac` (default), `abac` (attribute policies) | `rebac` |
@@ -64,7 +64,8 @@ Each adapter folder has a `template.json` manifest and a `files/` folder.
 3. **Manifests are merged.** `dependencies`, `devDependencies` and `scripts` go into `package.json`. If two layers give the same key different values, generation fails. `env` entries are merged into `.env.example` and `.env`. Entries with `"generate": "secret"` get random values. `gitignore` entries are merged into `.gitignore`.
 4. **Tokens** like `%%BRAND_NAME%%` are replaced in text files and in env examples. An unknown token fails generation. Current tokens: `PROJECT_NAME`, `DB_NAME`, `BRAND_NAME`, `LOGO_TEXT`, `PRIMARY`, `PRIMARY_FOREGROUND`, `SIDEBAR_BG`, `SIDEBAR_FOREGROUND`, `STACK_SUMMARY`.
 5. **Compatibility:** `compatibleWith` in a manifest restricts the allowed partners, e.g. RBAC lists `"db": ["postgres", "sqlite"]`; both tenancy adapters list the databases they have pair folders for. A pair that needs glue code must have that glue in a pair folder.
-6. **Record:** the CLI writes `wardstack.json` (the selection and layers) for future upgrade tooling. `.gitignore` is generated because npm strips `.gitignore` files from published packages. Never add one under `files/`.
+6. **CI and code owners:** core ships `.github/workflows/ci.yml` (`npm ci`, `check:security`, `typecheck`, `test`, `build` on every pull request and push to `main`; `permissions: contents: read`, no database, no secrets) `.github/dependabot.yml` (weekly npm and GitHub Actions updates with a release cooldown; the TypeScript major stays pinned) and `.github/CODEOWNERS` (placeholder owner `@your-org/security-reviewers` on the security-critical files). Every generated project must pass that workflow with no `.env`, so `typecheck`, `test` and `build` must never need a database or a real secret. `compose.test.ts` checks the workflow and that every `CODEOWNERS` path exists in every combination: when you move or rename a listed file, update `CODEOWNERS` too.
+7. **Record:** the CLI writes `wardstack.json` (the selection and layers) for future upgrade tooling. `.gitignore` is generated because npm strips `.gitignore` files from published packages. Never add one under `files/`.
 
 **Pair folders** (`with/<kind>-<id>/`) hold code that only makes sense for one combination. Examples:
 
@@ -77,6 +78,7 @@ Each adapter folder has a `template.json` manifest and a `files/` folder.
 - `ui/vanilla` needs no pair folder and no dependency: `src/ui/styles.css` is plain CSS (`.ws-*` classes reading `var(--ws-*)`; the neutral and status palette is in `--wsv-*` variables), imported by the root layout like any other kit
 - `tenancy/multi/with/db-postgres/`, `tenancy/multi/with/db-sqlite/`: the `organizations` and `organization_members` tables, tenant helpers and the `TenancyRuntime` for each database (`tenancy/single/with/db-*` hold the no-op tenant helpers and `members`)
 - `tenancy/multi/with/framework-nextjs/`: the organization switcher, its server action and `POST /api/auth/organization`
+- `*/with/framework-tanstack/`: the same glue for TanStack Start (RBAC admin pages, `org-switcher.ts` + `org-switch.ts`, and `vite.ui.mts` from each UI kit for its Vite plugins)
 
 A pair folder may have its own `template.json` with dependencies.
 
@@ -216,6 +218,16 @@ Harness options: `--only <framework-ui-db-auth-tenancy>` (e.g. `nextjs-tailwind-
 - `/admin/policies` needs `roles:manage`. Policy changes are audited as `roles:update` (resource type `role`, resource id = policy id, `changes.policy` = name); attribute changes as `user:update`.
 - Departments offered in the Users form come from `ABAC_DEPARTMENTS` in `model.ts`.
 
+## TanStack Start adapter notes (`framework/tanstack`, beta)
+
+- Vite 8 + TanStack Start. Config is `vite.config.mts` (the generated package has no `"type": "module"`); it spreads `uiVitePlugins()` from `vite.ui.mts` (imported with its extension, so Vite's future native config loader accepts it), which each UI kit provides in `ui/<id>/with/framework-tanstack/`.
+- Pages are file routes in `src/routes/` (`_app.tsx` is the authenticated layout; `api/**` are server routes with the same JSON API as Next). Data comes from `createServerFn` loaders/actions in `src/app/**/*.functions.ts`, which call the services. There are no server components: every route component ships to the browser, so a loader must only return what the actor may see (decide with `can()` on the server, as Next pages do).
+- `src/routeTree.gen.ts` is generated: `pretypecheck` runs `scripts/routes.mjs`; `vite dev`/`vite build` regenerate it.
+- `npm start` runs `scripts/serve.mjs` (srvx): loads `.env`, forces `NODE_ENV=production`, serves `dist/client` and `dist/server/server-entry.mjs`, and adds the security headers to static files too. `src/server-entry.ts` validates env at boot.
+- `src/start.ts` registers the security-header middleware and Start's CSRF middleware for server functions (adding `start.ts` disables the default one, so it must stay).
+- The router navigates by URL first, so `AppLink`/`useGo` preload the route, then navigate. `useFormAction` awaits `router.invalidate({ sync: true })` so the page shows fresh data before the success message.
+- Not yet supported: ABAC (no Policy Manager pages) and MUI (no Emotion SSR glue for Start).
+
 ## SQLite adapter notes (`db/sqlite`)
 
 - Driver: `@libsql/client` + `drizzle-orm/libsql` (prebuilt binaries, no C++ build tools on Windows; async transactions like Postgres; local `file:` URLs and remote Turso `libsql://` URLs with `DATABASE_AUTH_TOKEN`). Next.js 16 already lists `@libsql/client` and `libsql` in its built-in `serverExternalPackages`, so `next.config.ts` is unchanged.
@@ -251,8 +263,9 @@ Each kind of test lives in its own place:
   - Use `createTestWorld()` from `memory-store.ts`: the same tests run in both tenancy modes.
   - Audit tests (`audit:view`, recording, filters, redaction) are in `services/audit.test.ts`. The Role Matrix's `roles:update` entries are tested in the RBAC `model.test.ts`.
   - Multi-tenant security tests (cross-tenant 404s, switching, revoked membership, fail-closed scopes, per-organization audit logs) are in `tenancy/multi/files/src/tenancy/isolation.test.ts`.
-  - `vitest.config.ts` (core) maps `@/` to `src/`.
+  - `vitest.config.mts` (core) maps `@/` to `src/`. Config files are `.mts`: generated packages are CommonJS, and Vite's coming native config loader rejects ESM in `.ts` there.
 - **CLI tests** (`cli/test/`, `npm run test:cli`): pure functions and `compose()` against temp-folder fixtures, plus composing the real templates.
+- **Security check in generated projects** (`templates/core/files/scripts/check-security.mjs`): `npm run check:security` and `pretest`. It applies the same rules to the generated project after developers (and their agents) change it, scanning `src/` by role (`src/ui/`, `src/app/` + `src/routes/`, `src/wardstack/services/`), not by framework. Accepted exceptions are `// wardstack-allow <rule>: <reason>` comments and are listed on every run. `cli/test/security-check.test.ts` plants a violation for every rule in a Next.js and a TanStack project; `compose.test.ts` requires every combination to pass it. A new adapter must pass it without new `wardstack-allow` comments, unless the reason is reviewed. When you add a rule, add a planted violation for it.
 - **Boundary tests** (`cli/test/boundaries.test.ts`) fail the build when:
   - pure core files (`src/wardstack/*.ts` except `ui-contract.ts`, `services/*.ts`, and every `tenancy/*/files/src/tenancy/scope.ts`) import `react`, `next`, `drizzle-*`, a database driver (`postgres`, `@libsql/*`, ...), a UI library, or `@/ui`, `@/server` or `@/app`;
   - framework code, `auth/*/with/framework-*` or `tenancy/*/with/framework-*` contains `className=`, `style=`, a hex color, or a UI-library import;
@@ -271,7 +284,7 @@ Each kind of test lives in its own place:
 
 ## Before you finish a change
 
-- [ ] `npm run typecheck:cli` and `npm run test:cli` pass.
+- [ ] `npm run typecheck:cli` and `npm run test:cli` pass (this includes the generated-project security check on every combination).
 - [ ] `npm run test:full` passes for every combination your change touches, in both tenancy modes. Use `test:e2e` if no browser is available, and say so.
 - [ ] Every new endpoint, action or service method checks a permission on the server.
 - [ ] Every new tenant-owned table uses `tenantColumns()`, and every query on it goes through `tenantWhere`/`tenantValues` with `actor.scope`.

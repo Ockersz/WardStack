@@ -17,6 +17,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node scripts/vitest.mjs run",
+    "pretest": "node scripts/check-security.mjs",
+    "check:security": "node scripts/check-security.mjs",
     "db:seed": "tsx scripts/seed.ts"
   },
   "env": [
