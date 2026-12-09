@@ -6,8 +6,18 @@
  * before the app has ever been started. Starts Vite without listening, waits
  * for the file, then exits.
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
-import { createServer } from "vite";
+
+// On Windows, a lower-case drive letter (`c:\...`) makes Vite see the project
+// under two spellings (see scripts/vite.mjs): run again from `C:\...` instead.
+const cwd = process.cwd();
+if (/^[a-z]:/.test(cwd)) {
+  const upper = cwd[0].toUpperCase() + cwd.slice(1);
+  const result = spawnSync(process.execPath, [process.argv[1].replace(/^[a-z](?=:)/, (d) => d.toUpperCase())], { cwd: upper, stdio: "inherit" });
+  process.exit(result.status ?? 1);
+}
+const { createServer } = await import("vite");
 
 const file = "src/routeTree.gen.ts";
 rmSync(file, { force: true });

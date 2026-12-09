@@ -12,7 +12,7 @@
 // A combination is releasable only when this passes with --e2e.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -163,7 +163,10 @@ for (const combo of selected) {
       step("setup (database, migrations, seed)", () => run("npm", ["run", "setup"], { cwd: dir }));
       step("setup again (must be idempotent)", () => run("npm", ["run", "db:seed"], { cwd: dir }));
       await step("start server", async () => {
-        server = spawn("npm", ["run", "start"], { cwd: dir, shell: isWin, detached: !isWin, stdio: "ignore", env: { ...process.env, PORT: String(appPort) } });
+        // Server output goes to a log next to the project (never inside it: Tailwind and Vite
+        // watch project files, and a log there makes the dev server rebuild in a loop).
+        const out = openSync(`${dir}.server-start.log`, "w");
+        server = spawn("npm", ["run", "start"], { cwd: dir, shell: isWin, detached: !isWin, stdio: ["ignore", out, out], env: { ...process.env, PORT: String(appPort) } });
         await waitFor(`http://localhost:${appPort}/login`);
       });
       step("smoke test", () => run("node", [join(root, "tests", "smoke.mjs"), `http://localhost:${appPort}`, "--expect-color", COLOR, "--tenancy", combo.tenancy, "--auth", combo.auth], { cwd: root }));
@@ -172,7 +175,8 @@ for (const combo of selected) {
         killTree(server);
         const devPort = await freePort(appPort + 5);
         await step("start dev server", async () => {
-          server = spawn("npm", ["run", "dev"], { cwd: dir, shell: isWin, detached: !isWin, stdio: "ignore", env: { ...process.env, PORT: String(devPort) } });
+          const out = openSync(`${dir}.server-dev.log`, "w");
+          server = spawn("npm", ["run", "dev"], { cwd: dir, shell: isWin, detached: !isWin, stdio: ["ignore", out, out], env: { ...process.env, PORT: String(devPort) } });
           await waitFor(`http://localhost:${devPort}/login`, 180_000);
         });
         step("browser test", () => run("node", [join(root, "tests", "browser.mjs"), `http://localhost:${devPort}`, "--tenancy", combo.tenancy, "--auth", combo.auth], { cwd: dir }));

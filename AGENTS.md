@@ -21,7 +21,7 @@ Developers pick a framework, a UI kit, a database, an auth model and a tenancy m
 
 | Kind | Released (stable) | Planned |
 |---|---|---|
-| framework | `nextjs`; `tanstack` (beta: RBAC with Tailwind or vanilla only) | `turborepo` |
+| framework | `nextjs` (default), `tanstack` (TanStack Start) | `turborepo` |
 | ui | `tailwind` (default), `mui`, `vanilla` (plain CSS, no dependencies) | |
 | db | `postgres` (default), `sqlite` (Drizzle; libSQL, no Docker) | `mysql`, `mongodb` |
 | auth | `rbac` (default), `abac` (attribute policies) | `rebac` |
@@ -78,7 +78,7 @@ Each adapter folder has a `template.json` manifest and a `files/` folder.
 - `ui/vanilla` needs no pair folder and no dependency: `src/ui/styles.css` is plain CSS (`.ws-*` classes reading `var(--ws-*)`; the neutral and status palette is in `--wsv-*` variables), imported by the root layout like any other kit
 - `tenancy/multi/with/db-postgres/`, `tenancy/multi/with/db-sqlite/`: the `organizations` and `organization_members` tables, tenant helpers and the `TenancyRuntime` for each database (`tenancy/single/with/db-*` hold the no-op tenant helpers and `members`)
 - `tenancy/multi/with/framework-nextjs/`: the organization switcher, its server action and `POST /api/auth/organization`
-- `*/with/framework-tanstack/`: the same glue for TanStack Start (RBAC admin pages, `org-switcher.ts` + `org-switch.ts`, and `vite.ui.mts` from each UI kit for its Vite plugins)
+- `*/with/framework-tanstack/`: the same glue for TanStack Start: the RBAC and ABAC admin pages (Users, Role Matrix, Policy Manager), `org-switcher.ts` + `org-switch.ts`, `vite.ui.mts` from each UI kit for its Vite plugins, and `ui/mui/with/framework-tanstack/src/ui/cache-provider.tsx` (Emotion SSR)
 
 A pair folder may have its own `template.json` with dependencies.
 
@@ -200,6 +200,8 @@ Multi-tenant projects seed two organizations. **North Branch** has the roles abo
 
 Harness options: `--only <framework-ui-db-auth-tenancy>` (e.g. `nextjs-tailwind-postgres-rbac-multi`), `--beta` (include beta adapters), `--out <dir>` (default `.tmp/combos`), `--no-build` (skip `next build`, ignored when `--e2e` is set) and `--fresh` (bypass `.tmp/deps-cache/` and run a cold `npm install`). The harness caches `node_modules` by `package.json` dependency hash in `.tmp/deps-cache/` and links it into each combo — do not delete `.tmp/deps-cache/` between iterations, and never run two harnesses on the same `--out` folder at once. Use `test:cli` + `test:fast` while iterating, and save `test:e2e` / `test:full` for final verification. `--e2e` needs Docker only for Postgres combos; SQLite combos need none.
 
+**WardStack's own CI** (`.github/workflows/combos.yml`): on every pull request and push to `main` it runs `typecheck:cli` + `test:cli`, then one parallel job per combination (`--list-combos --beta`, so new adapters are picked up automatically) running `test:full` on Ubuntu (Docker and Chrome included). It is the place to run the whole matrix; locally, run the combinations your change touches.
+
 **Generated project commands:**
 
 - `npm run setup`: DB up, migrations generated and applied, seed
@@ -218,15 +220,18 @@ Harness options: `--only <framework-ui-db-auth-tenancy>` (e.g. `nextjs-tailwind-
 - `/admin/policies` needs `roles:manage`. Policy changes are audited as `roles:update` (resource type `role`, resource id = policy id, `changes.policy` = name); attribute changes as `user:update`.
 - Departments offered in the Users form come from `ABAC_DEPARTMENTS` in `model.ts`.
 
-## TanStack Start adapter notes (`framework/tanstack`, beta)
+## TanStack Start adapter notes (`framework/tanstack`)
 
+- `vite.config.mts` maps `@` with an explicit `resolve.alias`, not tsconfig paths: Vite's dependency scanner only follows `resolve.alias`. Without it the scan fails, nothing is pre-bundled, and `vite dev` reloads the page mid-session whenever a page first imports a new package (flaky browser tests, lost form input).
 - Vite 8 + TanStack Start. Config is `vite.config.mts` (the generated package has no `"type": "module"`); it spreads `uiVitePlugins()` from `vite.ui.mts` (imported with its extension, so Vite's future native config loader accepts it), which each UI kit provides in `ui/<id>/with/framework-tanstack/`.
 - Pages are file routes in `src/routes/` (`_app.tsx` is the authenticated layout; `api/**` are server routes with the same JSON API as Next). Data comes from `createServerFn` loaders/actions in `src/app/**/*.functions.ts`, which call the services. There are no server components: every route component ships to the browser, so a loader must only return what the actor may see (decide with `can()` on the server, as Next pages do).
 - `src/routeTree.gen.ts` is generated: `pretypecheck` runs `scripts/routes.mjs`; `vite dev`/`vite build` regenerate it.
 - `npm start` runs `scripts/serve.mjs` (srvx): loads `.env`, forces `NODE_ENV=production`, serves `dist/client` and `dist/server/server-entry.mjs`, and adds the security headers to static files too. `src/server-entry.ts` validates env at boot.
 - `src/start.ts` registers the security-header middleware and Start's CSRF middleware for server functions (adding `start.ts` disables the default one, so it must stay).
 - The router navigates by URL first, so `AppLink`/`useGo` preload the route, then navigate. `useFormAction` awaits `router.invalidate({ sync: true })` so the page shows fresh data before the success message.
-- Not yet supported: ABAC (no Policy Manager pages) and MUI (no Emotion SSR glue for Start).
+- **MUI:** `src/ui/cache-provider.tsx` gives the server a NEW Emotion cache per request (a shared one would skip styles already sent to an earlier visitor) and the browser ONE cache created at module load, before hydration, which moves the streamed `<style data-emotion="mui ...">` tags into `<head>`. Result: styled HTML on first paint and no hydration mismatch.
+- **Stateful checkboxes:** MUI's `Checkbox` ignores a changed `defaultChecked`, so after a save (`invalidate`) forms key their checkbox groups on the saved server data (`<Table key={JSON.stringify(grants)}>`, the Access fieldset by roles + active). The same applies to the Next.js pages, which `revalidatePath` re-renders.
+- **ABAC:** `policies.functions.ts` returns only display fields (conditions rendered to text on the server). Row buttons (`policy-row-actions.tsx`) use `useFormAction`: a 403 (locked policy) goes to `/forbidden`, like Next.
 
 ## SQLite adapter notes (`db/sqlite`)
 
@@ -263,7 +268,7 @@ Each kind of test lives in its own place:
   - Use `createTestWorld()` from `memory-store.ts`: the same tests run in both tenancy modes.
   - Audit tests (`audit:view`, recording, filters, redaction) are in `services/audit.test.ts`. The Role Matrix's `roles:update` entries are tested in the RBAC `model.test.ts`.
   - Multi-tenant security tests (cross-tenant 404s, switching, revoked membership, fail-closed scopes, per-organization audit logs) are in `tenancy/multi/files/src/tenancy/isolation.test.ts`.
-  - `vitest.config.mts` (core) maps `@/` to `src/`. Config files are `.mts`: generated packages are CommonJS, and Vite's coming native config loader rejects ESM in `.ts` there.
+  - `vitest.config.mts` (core) maps `@/` to `src/` and loads `src/wardstack/testing/fast-hashing.ts`, which makes bcrypt use cost 4 in unit tests only (bcryptjs is pure JavaScript: cost 12 made suites slow and time out under load). `password.ts` itself stays at cost 12. Config files are `.mts`: generated packages are CommonJS, and Vite's coming native config loader rejects ESM in `.ts` there.
 - **CLI tests** (`cli/test/`, `npm run test:cli`): pure functions and `compose()` against temp-folder fixtures, plus composing the real templates.
 - **Security check in generated projects** (`templates/core/files/scripts/check-security.mjs`): `npm run check:security` and `pretest`. It applies the same rules to the generated project after developers (and their agents) change it, scanning `src/` by role (`src/ui/`, `src/app/` + `src/routes/`, `src/wardstack/services/`), not by framework. Accepted exceptions are `// wardstack-allow <rule>: <reason>` comments and are listed on every run. `cli/test/security-check.test.ts` plants a violation for every rule in a Next.js and a TanStack project; `compose.test.ts` requires every combination to pass it. A new adapter must pass it without new `wardstack-allow` comments, unless the reason is reviewed. When you add a rule, add a planted violation for it.
 - **Boundary tests** (`cli/test/boundaries.test.ts`) fail the build when:
@@ -272,7 +277,7 @@ Each kind of test lives in its own place:
   - a UI adapter's own `files/` imports a framework (`next`, `@mui/material-nextjs`, ...); that glue belongs in `ui/<id>/with/framework-*`;
   - any non-test template file compares against a role name (`=== "ADMIN"`, `case "STAFF":`, `.includes("MANAGER")`, `.role ===`).
   - Don't weaken these checks to make a change pass. Fix the code instead.
-- **End to end** (`tests/smoke.mjs`, `tests/browser.mjs`): run by the combo harness, which passes `--tenancy` and `--auth` (RBAC checks the Role Matrix, ABAC the Policy Manager). Ports are probed for free ones, so a local service on a default port does not break a run.
+- **End to end** (`tests/smoke.mjs`, `tests/browser.mjs`): run by the combo harness, which passes `--tenancy` and `--auth` (RBAC checks the Role Matrix, ABAC the Policy Manager). Ports are probed for free ones, so a local service on a default port does not break a run. `browser.mjs` fails on any console error, uncaught exception or hydration warning in the page (failed resource loads excepted: it opens 403/404 pages on purpose).
 
 ## Template code conventions
 

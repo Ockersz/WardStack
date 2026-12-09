@@ -55,7 +55,9 @@ export function UserForm({ user, roles, isSelf }: { user?: UserDetail; roles: Ro
         <Card title="Access" description="Roles decide which permissions this user has.">
           <Fieldset disabled={isSelf} description={isSelf ? "You cannot change your own roles or deactivate yourself." : undefined}>
             <input type="hidden" name="accessFields" value="1" />
-            <Stack gap="sm">
+            {/* Keyed by the saved access: after a save the checkboxes start again from the
+                server's data (UI kits with stateful checkboxes ignore a changed defaultChecked). */}
+            <Stack gap="sm" key={user ? `${user.roles.join(",")}|${user.isActive}` : "new"}>
               {roles.map((r) => (
                 <Checkbox
                   key={r.name}

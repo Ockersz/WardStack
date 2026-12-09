@@ -7,6 +7,6 @@
   "order": 1,
   "compatibleWith": {
     "db": ["postgres", "sqlite"],
-    "framework": ["nextjs"]
+    "framework": ["nextjs", "tanstack"]
   }
 }

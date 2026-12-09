@@ -8,6 +8,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
+    setupFiles: ["src/wardstack/testing/fast-hashing.ts"],
     env: { JWT_SECRET: "unit-test-secret-unit-test-secret-1234", NODE_ENV: "test" },
   },
 });

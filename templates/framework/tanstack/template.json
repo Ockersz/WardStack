@@ -3,13 +3,13 @@
   "id": "tanstack",
   "label": "TanStack Start (Vite, full-stack)",
   "hint": "File routes, server functions and server routes on Vite",
-  "status": "beta",
+  "status": "stable",
   "order": 1,
   "compatibleWith": {
-    "auth": ["rbac"],
+    "auth": ["rbac", "abac"],
     "db": ["postgres", "sqlite"],
     "tenancy": ["single", "multi"],
-    "ui": ["tailwind", "vanilla"]
+    "ui": ["tailwind", "mui", "vanilla"]
   },
   "dependencies": {
     "@tanstack/react-router": "^1.171.0",
@@ -25,8 +25,8 @@
     "vite": "^8.4.2"
   },
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
+    "dev": "node scripts/vite.mjs dev",
+    "build": "node scripts/vite.mjs build",
     "start": "node scripts/serve.mjs",
     "routes": "node scripts/routes.mjs",
     "pretypecheck": "node scripts/routes.mjs"

@@ -1,0 +1,86 @@
+# WardStack's own CI: the CLI tests, then EVERY supported combination through
+# the full gate (generate, install, typecheck, unit tests, build, database,
+# smoke test, browser test), one parallel job per combination.
+#
+# The matrix comes from the CLI itself (--list-combos --beta), so a new adapter
+# or a new compatibleWith entry is tested without editing this file.
+name: Combinations
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: read the repository, nothing else. No secrets are used.
+permissions:
+  contents: read
+
+concurrency:
+  group: combos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cli:
+    name: CLI typecheck and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      combos: ${{ steps.list.outputs.combos }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck:cli
+      - run: npm run test:cli
+      - name: List every combination (stable and beta)
+        id: list
+        run: |
+          npx tsx cli/src/index.ts --list-combos --beta > combos.json
+          ids=$(node -e 'const c = JSON.parse(require("fs").readFileSync("combos.json", "utf8")); console.log(JSON.stringify(c.map((x) => [x.framework, x.ui, x.db, x.auth, x.tenancy].join("-"))))')
+          echo "combos=$ids" >> "$GITHUB_OUTPUT"
+          echo "$(node -e 'console.log(JSON.parse(process.argv[1]).length)' "$ids") combinations"
+
+  full:
+    name: ${{ matrix.combo }}
+    needs: cli
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        combo: ${{ fromJSON(needs.cli.outputs.combos) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # One npm download cache for the repo and the generated projects.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json', 'templates/**/template.json') }}
+          restore-keys: npm-${{ runner.os }}-
+      - run: npm ci
+      # Ubuntu runners include Docker (Postgres combos) and Google Chrome (browser test).
+      - name: Full gate
+        env:
+          COMBO: ${{ matrix.combo }}
+        run: npm run test:full -- --beta --only "$COMBO"
+      - name: Keep the browser screenshot of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-${{ matrix.combo }}
+          path: |
+            .tmp/combos/${{ matrix.combo }}/browser-failure.png
+            .tmp/combos/${{ matrix.combo }}.server-*.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -24,7 +24,9 @@ export function RoleMatrix({
           .map((r) => (
             <input key={r.name} type="hidden" name="role" value={r.name} />
           ))}
-        <Table>
+        {/* Keyed by the saved grants: after a save the checkboxes start again from the
+            server's data (UI kits with stateful checkboxes ignore a changed defaultChecked). */}
+        <Table key={JSON.stringify(grants)}>
           <THead>
             <Tr>
               <Th>Permission</Th>

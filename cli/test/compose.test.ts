@@ -211,15 +211,19 @@ describe("compose(): real templates", () => {
       assert.ok(ids.includes(id), `${id} should be a composable combination`);
     }
   });
-  it("offers TanStack Start (beta) only with RBAC and the Tailwind or vanilla kit", () => {
-    const tanstack = listCombos(loadAdapters(templatesRoot), ["stable", "beta"]).filter((c) => c.framework === "tanstack");
-    assert.ok(tanstack.length > 0);
-    for (const c of tanstack) {
-      assert.equal(c.auth, "rbac");
-      assert.ok(["tailwind", "vanilla"].includes(c.ui), `${c.ui} is not supported with TanStack Start yet`);
-    }
-    const stableIds = listCombos(loadAdapters(templatesRoot), ["stable"]).map((c) => c.framework);
-    assert.ok(!stableIds.includes("tanstack"), "TanStack Start stays beta until the Architect review");
+  it("offers every framework with every UI kit, database, auth model and tenancy mode (2 x 24 combinations)", () => {
+    const combos = listCombos(loadAdapters(templatesRoot), ["stable", "beta"]);
+    const ids = new Set(combos.map((c) => Object.values(c).join("-")));
+    for (const framework of ["nextjs", "tanstack"])
+      for (const ui of ["tailwind", "mui", "vanilla"])
+        for (const db of ["postgres", "sqlite"])
+          for (const auth of ["rbac", "abac"])
+            for (const tenancy of ["single", "multi"]) {
+              const id = `${framework}-${ui}-${db}-${auth}-${tenancy}`;
+              assert.ok(ids.has(id), `${id} should be a composable combination`);
+            }
+    assert.equal(combos.filter((c) => c.framework === "tanstack").length, 24);
+    assert.equal(combos.filter((c) => c.framework === "nextjs").length, 24);
   });
   for (const combo of listCombos(loadAdapters(templatesRoot), ["stable", "beta"])) {
     it(`composes ${Object.values(combo).join("-")} with no collisions and no leftover tokens`, () => {
@@ -238,7 +242,7 @@ describe("compose(): real templates", () => {
       assert.ok(paths, `known page paths for framework ${combo.framework}`);
       checkFramework(targetDir, combo.framework, combo.ui);
       checkTenancyArtifacts(targetDir, combo.tenancy, paths);
-      checkUiKit(targetDir, combo.ui);
+      checkUiKit(targetDir, combo.ui, combo.framework);
       checkDb(targetDir, combo.db);
       checkAuth(targetDir, combo.auth, paths);
       checkCi(targetDir);
@@ -363,7 +367,7 @@ function checkFramework(targetDir: string, framework: string, ui: string) {
   } else if (framework === "tanstack") {
     for (const d of ["@tanstack/react-start", "@tanstack/react-router", "vite", "srvx"]) assert.ok(deps[d], `${d} dependency`);
     assert.ok(!deps.next, "no next with TanStack Start");
-    for (const f of ["vite.config.mts", "vite.ui.mts", "src/router.tsx", "src/start.ts", "src/server-entry.ts", "src/server/guard.ts", "src/routes/__root.tsx", "scripts/serve.mjs", "scripts/routes.mjs"]) {
+    for (const f of ["vite.config.mts", "vite.ui.mts", "src/router.tsx", "src/start.ts", "src/server-entry.ts", "src/server/guard.ts", "src/routes/__root.tsx", "scripts/serve.mjs", "scripts/routes.mjs", "scripts/vite.mjs"]) {
       assert.ok(has(f), f);
     }
     assert.ok(!has("next.config.ts") && !has("src/proxy.ts") && !has("postcss.config.mjs"), "no Next.js files with TanStack Start");
@@ -418,16 +422,25 @@ function checkDb(targetDir: string, db: string) {
 }
 
 /** The selected UI kit is complete and proves the contract; the other kit leaves no trace. */
-function checkUiKit(targetDir: string, ui: string) {
+function checkUiKit(targetDir: string, ui: string, framework: string) {
   const index = read(targetDir, "src/ui/index.ts");
   assert.match(index, /satisfies UiKit/);
   assert.ok(existsSync(join(targetDir, "src/ui/styles.css")), "src/ui/styles.css");
   const pkg = JSON.parse(read(targetDir, "package.json")) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   if (ui === "mui") {
-    for (const d of ["@mui/material", "@emotion/react", "@emotion/styled", "@mui/material-nextjs", "@emotion/cache"]) assert.ok(deps[d], `${d} dependency`);
-    assert.ok(!deps.tailwindcss, "no tailwindcss with MUI");
-    assert.ok(existsSync(join(targetDir, "src/ui/cache-provider.tsx")), "Next.js cache provider from the pair folder");
+    for (const d of ["@mui/material", "@emotion/react", "@emotion/styled", "@emotion/cache"]) assert.ok(deps[d], `${d} dependency`);
+    assert.ok(!deps.tailwindcss && !deps["@tailwindcss/vite"], "no Tailwind with MUI");
+    // The framework pair provides the Emotion SSR glue (src/ui never imports a framework).
+    const cacheProvider = read(targetDir, "src/ui/cache-provider.tsx");
+    assert.match(cacheProvider, /export function UiCacheProvider/);
+    if (framework === "nextjs") {
+      assert.ok(deps["@mui/material-nextjs"], "@mui/material-nextjs dependency");
+      assert.match(cacheProvider, /AppRouterCacheProvider/);
+    } else {
+      assert.ok(!deps["@mui/material-nextjs"], "no Next.js MUI glue outside Next.js");
+      assert.match(cacheProvider, /createCache/);
+    }
     assert.ok(!existsSync(join(targetDir, "postcss.config.mjs")), "no PostCSS config with MUI");
   } else if (ui === "tailwind") {
     assert.ok(deps.tailwindcss, "tailwindcss dependency");

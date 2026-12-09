@@ -51,7 +51,7 @@ WardStack is a **CLI scaffolder that assembles adapters**. It is not an npm runt
 
 | Axis | Released | Roadmap |
 |---|---|---|
-| `framework` | `nextjs` (App Router, full-stack) | `turborepo` (React + NestJS/Fastify), `tanstack` (TanStack Start), `hono` |
+| `framework` | `nextjs` (App Router, full-stack), `tanstack` (TanStack Start: Vite, file routes, server functions) | `turborepo` (React + NestJS/Fastify), `hono` |
 | `ui` | `tailwind` (shadcn-style components), `mui` (Material UI), `vanilla` (plain CSS, zero dependencies) | |
 | `db` | `postgres` (Drizzle ORM, default), `sqlite` (Drizzle ORM + libSQL, no Docker; Turso-ready) | `mysql`, `mongodb` |
 | `auth` | `rbac` (roles + permission matrix), `abac` (attribute policies, own rule evaluator) | `rebac` (OpenFGA / closure tables) |
@@ -120,6 +120,8 @@ Some code only makes sense for one combination. It lives in a pair folder inside
 - `auth/rbac/with/framework-nextjs/`: the Users and Role Matrix pages
 - `ui/tailwind/with/framework-nextjs/`: the PostCSS config
 - `ui/mui/with/framework-nextjs/`: the Emotion SSR cache provider for the App Router (`@mui/material-nextjs`)
+- `ui/mui/with/framework-tanstack/`: the Emotion SSR cache provider for TanStack Start (a cache per request on the server, one in the browser)
+- `*/with/framework-tanstack/`: the TanStack Start versions of the admin pages, the organization switcher, and each UI kit's Vite plugins (`vite.ui.mts`)
 - `ui/vanilla` has no pair folder: plain CSS needs no framework glue
 - `tenancy/multi/with/db-postgres/` and `tenancy/multi/with/db-sqlite/`: the `organizations` and `organization_members` tables, `organization_id` helpers, and the membership checks for each database
 - `tenancy/multi/with/framework-nextjs/`: the organization switcher and `POST /api/auth/organization`
@@ -149,6 +151,8 @@ New options ship one at a time:
 1. A new adapter starts as `beta`.
 2. It becomes `stable` only after **every** combination it joins passes the release gate: generate, install, typecheck, unit tests, production build, database setup with an idempotent re-seed, an API and page smoke test for every role, and a browser test of the forms.
 3. Static checks in the CLI test suite keep core free of framework, UI and database code, keep styling out of pages, and keep role-name checks out of business logic.
+4. The browser test fails on any console error or hydration warning.
+5. WardStack's own GitHub Actions workflow runs every combination in parallel on each pull request, so the whole matrix is checked in minutes instead of hours.
 
 ---
 

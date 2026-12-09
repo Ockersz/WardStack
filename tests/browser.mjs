@@ -33,6 +33,16 @@ async function launch() {
 
 const browser = await launch();
 const page = await browser.newPage();
+// Console errors and uncaught exceptions, e.g. React hydration mismatches. Failed
+// HTTP loads are expected: the test opens 403/404 pages on purpose.
+const pageErrors = [];
+const firstLine = (s) => String(s).split(/\r?\n/)[0].slice(0, 200);
+page.on("pageerror", (e) => pageErrors.push(`exception: ${firstLine(e.message)}`));
+page.on("console", (m) => {
+  const text = m.text();
+  const relevant = m.type() === "error" || (m.type() === "warning" && /hydrat|did not match|mismatch/i.test(text));
+  if (relevant && !/Failed to load resource/.test(text)) pageErrors.push(`${m.type()}: ${firstLine(text)}`);
+});
 // `next dev` draws its indicator (a <nextjs-portal>) over the bottom-left corner,
 // where the sidebar's "Log out" button is. It is not part of the app: hide it so
 // clicks reach the page, whatever the UI kit's button sizes are.
@@ -86,7 +96,9 @@ async function abacChecks(email, userName) {
 
   // The new user's effective permissions, from a separate cookie jar (the Owner stays logged in here).
   const api = await request.newContext({ baseURL: base });
-  const caps = async () => (await (await api.get("/api/auth/me")).json()).capabilities ?? [];
+  // A GET may be retried: a dev server can close an idle keep-alive socket just as it is
+  // reused (ECONNRESET, the only error maxRetries retries). Logins and changes are never retried.
+  const caps = async () => (await (await api.get("/api/auth/me", { maxRetries: 2 })).json()).capabilities ?? [];
   const login = await api.post("/api/auth/login", { data: { email, password: "secret123" } });
   check("new user can log in", login.ok(), String(login.status()));
   const granted = await caps();
@@ -250,6 +262,7 @@ try {
   } else {
     check("no organization switcher", (await page.getByLabel("Organization").count()) === 0);
   }
+  check("no console errors or hydration warnings", pageErrors.length === 0, [...new Set(pageErrors)].slice(0, 5).join(" | "));
 } catch (e) {
   failures++;
   console.log(`  FAIL unexpected error: ${e.message.split("\n")[0]}`);
