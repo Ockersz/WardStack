@@ -1,6 +1,6 @@
 {
   "name": "create-wardstack",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Scaffold a full-stack app with auth, permission-based access control, admin pages and single-file branding.",
   "repository": {
     "type": "git",
