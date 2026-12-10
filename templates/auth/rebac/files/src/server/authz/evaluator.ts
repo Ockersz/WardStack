@@ -79,40 +79,43 @@ export function teamsOf(userId: string, tuples: RelationTuple[]): { leads: strin
   return { leads, memberOf };
 }
 
-export interface JobAccess {
-  /** People whose assigned jobs the user can see (always includes the user). */
+export interface RecordAccess {
+  /** People whose assigned records the user can see (always includes the user). */
   assigneeIds: string[];
-  /** Jobs shared with the user, directly or through a team. */
-  jobIds: string[];
+  /** Records of the type shared with the user, directly or through a team. */
+  recordIds: string[];
 }
 
 /**
- * What the user can see.
+ * What the user can see of one record type (`job`, or a type added with `create-wardstack add`).
  * - `own`: every tuple whose subject is the user;
  * - `ledTeams`: the membership tuples of the teams the user leads;
- * - `teamShares`: jobs shared with the teams the user belongs to.
- * Tuples that do not fit are ignored, so a stray row cannot widen access.
+ * - `teamShares`: records shared with the teams the user belongs to.
+ * Tuples that do not fit, including shares of another type, are ignored, so a
+ * stray row cannot widen access.
  */
-export function jobAccess(
+export function recordAccess(
   userId: string,
+  objectType: string,
   input: { own: RelationTuple[]; ledTeams: RelationTuple[]; teamShares: RelationTuple[] },
-): JobAccess {
+): RecordAccess {
   const { leads, memberOf } = teamsOf(userId, input.own);
   const assignees = new Set([userId]);
   for (const t of input.ledTeams) if (isTeamTuple(t) && leads.includes(t.objectId)) assignees.add(t.subjectId);
 
-  const jobs = new Set<string>();
+  const shared = new Set<string>();
+  const isShare = (t: RelationTuple) => objectType !== "" && t.objectType === objectType && t.relation === "shared_with" && t.objectId !== "";
   for (const t of input.own) {
-    if (t.objectType === "job" && t.relation === "shared_with" && t.objectId !== "" && isUserSubject(t) && t.subjectId === userId) jobs.add(t.objectId);
+    if (isShare(t) && isUserSubject(t) && t.subjectId === userId) shared.add(t.objectId);
   }
   for (const t of input.teamShares) {
     const viaTeam = t.subjectType === "team" && t.subjectRelation === "member" && memberOf.includes(t.subjectId);
-    if (t.objectType === "job" && t.relation === "shared_with" && t.objectId !== "" && viaTeam) jobs.add(t.objectId);
+    if (isShare(t) && viaTeam) shared.add(t.objectId);
   }
-  return { assigneeIds: [...assignees].sort(), jobIds: [...jobs].sort() };
+  return { assigneeIds: [...assignees].sort(), recordIds: [...shared].sort() };
 }
 
-/** Is this job visible with this access? */
-export function canSeeJob(access: JobAccess, job: { id: string; assigneeId: string | null }): boolean {
-  return (job.assigneeId !== null && access.assigneeIds.includes(job.assigneeId)) || access.jobIds.includes(job.id);
+/** Is this record visible with this access? */
+export function canSeeRecord(access: RecordAccess, record: { id: string; assigneeId: string | null }): boolean {
+  return (record.assigneeId !== null && access.assigneeIds.includes(record.assigneeId)) || access.recordIds.includes(record.id);
 }

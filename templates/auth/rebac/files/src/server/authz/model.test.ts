@@ -4,7 +4,7 @@ import { ConflictError, ForbiddenError, NotFoundError, TenantScopeError, Validat
 import { allPermissionSlugs, defaultRoles, superRoleNames, type Actor, type RoleDefinition } from "@/wardstack/permissions";
 import { createJobsService } from "@/wardstack/services/jobs";
 import { createMemoryStore } from "@/wardstack/testing/memory-store";
-import { canSeeJob, jobAccess, type RelationTuple } from "./evaluator";
+import { canSeeRecord, recordAccess, type RelationTuple } from "./evaluator";
 import { createRebacModel, createRoleMatrixService, createTeamService, DEMO_TEAM, ROLE_NAMES } from "./model";
 import type { RebacStore, TeamRecord, TupleFilter } from "./store-contract";
 
@@ -304,7 +304,7 @@ describe("ReBAC model", () => {
     const user = (id: string) => ({ subjectType: "user", subjectId: id, subjectRelation: "" });
 
     it("ignores malformed tuples", () => {
-      const access = jobAccess("u1", {
+      const access = recordAccess("u1", "job", {
         own: [
           { objectType: "team", objectId: "t1", relation: "lead", ...user("u1") },
           // a team leading a team, an unknown relation, a share with a user set: none count
@@ -322,9 +322,23 @@ describe("ReBAC model", () => {
           { objectType: "job", objectId: "j2", relation: "shared_with", subjectType: "team", subjectId: "t9", subjectRelation: "member" },
         ],
       });
-      expect(access).toEqual({ assigneeIds: ["u1", "u2"], jobIds: ["j1"] });
-      expect(canSeeJob(access, { id: "jX", assigneeId: null })).toBe(false);
-      expect(canSeeJob(access, { id: "j1", assigneeId: null })).toBe(true);
+      expect(access).toEqual({ assigneeIds: ["u1", "u2"], recordIds: ["j1"] });
+      expect(canSeeRecord(access, { id: "jX", assigneeId: null })).toBe(false);
+      expect(canSeeRecord(access, { id: "j1", assigneeId: null })).toBe(true);
+    });
+
+    it("counts only shares of the record type asked about", () => {
+      const share = (objectType: string, objectId: string) => ({
+        objectType, objectId, relation: "shared_with", subjectType: "team", subjectId: "t1", subjectRelation: "member",
+      });
+      const input = {
+        own: [{ objectType: "team", objectId: "t1", relation: "member", ...user("u1") }],
+        ledTeams: [],
+        teamShares: [share("job", "j1"), share("invoice", "i1")],
+      };
+      expect(recordAccess("u1", "invoice", input).recordIds).toEqual(["i1"]);
+      expect(recordAccess("u1", "job", input).recordIds).toEqual(["j1"]);
+      expect(recordAccess("u1", "", input).recordIds).toEqual([]);
     });
   });
 

@@ -5,7 +5,11 @@
  * actions and /api routes are audited identically. `changes` is built ONLY with
  * diffChanges() and an explicit allow-list of keys: raw records are never
  * stored, so password hashes and other secrets cannot leak into the log.
+ *
+ * Resources added with `create-wardstack add` bring their own actions and
+ * resource types (with labels) through src/resources/audit.ts.
  */
+import { resourceAuditActions, resourceAuditResourceTypes } from "../resources/audit";
 
 export const AUDIT_ACTIONS = [
   "auth:login",
@@ -19,10 +23,18 @@ export const AUDIT_ACTIONS = [
   "user:update",
   "roles:update",
   "team:update",
+  ...(Object.keys(resourceAuditActions) as (keyof typeof resourceAuditActions)[]),
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export const AUDIT_RESOURCE_TYPES = ["session", "job", "user", "role", "team"] as const;
+export const AUDIT_RESOURCE_TYPES = [
+  "session",
+  "job",
+  "user",
+  "role",
+  "team",
+  ...(Object.keys(resourceAuditResourceTypes) as (keyof typeof resourceAuditResourceTypes)[]),
+] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
@@ -37,6 +49,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "user:update": "User updated",
   "roles:update": "Role permissions changed",
   "team:update": "Team changed",
+  ...resourceAuditActions,
 };
 
 export const AUDIT_RESOURCE_LABELS: Record<AuditResourceType, string> = {
@@ -45,6 +58,7 @@ export const AUDIT_RESOURCE_LABELS: Record<AuditResourceType, string> = {
   user: "User",
   role: "Role",
   team: "Team",
+  ...resourceAuditResourceTypes,
 };
 
 /** Rows returned when no limit is given, and the most ever returned. */

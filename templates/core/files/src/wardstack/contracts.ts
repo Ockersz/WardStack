@@ -16,6 +16,7 @@
 import type { TenantScope } from "../tenancy/scope";
 import type { AuditAction, AuditResourceType } from "./audit";
 import type { PermissionSlug } from "./permissions";
+import type { RecordType } from "./record-types";
 
 export type { TenantScope };
 
@@ -171,7 +172,8 @@ export interface RoleSummary {
 
 /** The facts about a record that an auth model may use to decide visibility. Passed in, so models never read the DataStore. */
 export interface ResourceRef {
-  type: "job";
+  /** A type registered in src/wardstack/record-types.ts, which holds its visibility rule. */
+  type: RecordType;
   id: string;
   assigneeId: string | null;
   createdById: string;

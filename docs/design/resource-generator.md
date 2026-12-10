@@ -1,6 +1,6 @@
 # Design: the resource generator (`create-wardstack add`)
 
-Status: **approved.** Step 0 is in progress.
+Status: **approved.** Step 0 (the four spread barrels and the record-type registry) is built.
 
 ## The problem
 
@@ -90,8 +90,8 @@ Regenerated barrels:
 | `src/resources/audit.ts` | `AUDIT_ACTIONS`, `AUDIT_RESOURCE_TYPES` in `src/wardstack/audit.ts` |
 | `src/resources/visibility.ts` | The visibility registry (below) |
 | `src/resources/nav.ts` | Each framework's `nav.ts` (`...resourceNavItems`) |
-| `src/server/db/resources/index.ts` | The stores for this database |
-| `src/server/resources.ts` | The services, wired like `src/server/services.ts` |
+| `src/server/db/resources/index.ts` | The stores for this database (created by the first `add`: nothing imports it before) |
+| `src/server/resources.ts` | The services, wired like `src/server/services.ts` (created by the first `add`) |
 
 **UI kits need nothing.** Pages and form fields import only `@/ui`, so the same files work with Tailwind, MUI and plain CSS. Only the framework (routing, actions) and the database (schema, store) change what gets written.
 

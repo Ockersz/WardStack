@@ -51,6 +51,7 @@ const inPresentation = under("src/app/", "src/routes/", "src/components/", "src/
 const inPureCore = (f) =>
   (/^src\/wardstack\/[^/]+\.ts$/.test(f.path) && f.path !== "src/wardstack/ui-contract.ts") ||
   /^src\/wardstack\/services\/[^/]+\.ts$/.test(f.path) ||
+  /^src\/resources\/[^/]+\.ts$/.test(f.path) ||
   f.path === "src/tenancy/scope.ts";
 /** Code that must call assertCan first in every method that receives an actor. */
 const inServices = (f) => /^src\/wardstack\/services\/[^/]+\.ts$/.test(f.path) || /^src\/server\/authz\/[^/]+\.ts$/.test(f.path);

@@ -6,7 +6,11 @@
  * - `defaultRoles` are created on first seed. Roles with `"*"` always get every permission
  *   and cannot be edited in the Role Matrix (this prevents admin lock-out).
  *   Other roles get their defaults only when first created; after that the Role Matrix owns them.
+ * - Resources added with `npx create-wardstack add resource` bring their own slugs
+ *   (src/resources/permissions.ts). Grant them to roles in the Role Matrix.
  */
+import { resourcePermissions } from "./src/resources/permissions";
+
 export const permissions = {
   "jobs:view": "View jobs assigned to you",
   "jobs:view_all": "View every job, not only the ones assigned to you",
@@ -19,6 +23,7 @@ export const permissions = {
   "users:manage": "Create users, change their roles and deactivate them",
   "roles:manage": "Edit the role-permission matrix",
   "audit:view": "View the audit log",
+  ...resourcePermissions,
 } as const;
 
 export type PermissionSlug = keyof typeof permissions;

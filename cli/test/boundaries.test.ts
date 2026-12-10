@@ -74,7 +74,12 @@ function pureCoreFiles(): string[] {
         .map((id) => join(root, "tenancy", id, "files", "src", "tenancy", "scope.ts"))
         .filter((f) => existsSync(f))
     : [];
-  return [...top, ...services, ...scopes];
+  // The resource barrels (spread into permissions, audit, record types and nav) are pure too.
+  const resourcesDir = join(root, "core", "files", "src", "resources");
+  const barrels = readdirSync(resourcesDir)
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => join(resourcesDir, f));
+  return [...top, ...services, ...scopes, ...barrels];
 }
 
 describe("boundary: pure core", () => {

@@ -22,5 +22,7 @@
 /src/wardstack/session.ts       @your-org/security-reviewers
 /src/wardstack/rate-limit.ts    @your-org/security-reviewers
 /src/wardstack/audit.ts         @your-org/security-reviewers
+/src/wardstack/record-types.ts  @your-org/security-reviewers
+/src/wardstack/visibility.ts    @your-org/security-reviewers
 /src/server/guard.ts            @your-org/security-reviewers
 /src/tenancy/scope.ts           @your-org/security-reviewers

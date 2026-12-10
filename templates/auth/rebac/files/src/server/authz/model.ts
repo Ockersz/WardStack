@@ -13,18 +13,19 @@ import {
   type PermissionSlug,
   type RoleDefinition,
 } from "@/wardstack/permissions";
+import { recordTypeRule } from "@/wardstack/record-types";
 import { auditBy, type AuditRecorder } from "@/wardstack/services/audit";
 import {
-  canSeeJob,
+  canSeeRecord,
   isGrantTuple,
   isRoleTuple,
   isTeamTuple,
-  jobAccess,
   ORGANIZATION_ID,
   organizationRoles,
+  recordAccess,
   roleGrants,
   teamsOf,
-  type JobAccess,
+  type RecordAccess,
   type RelationTuple,
 } from "./evaluator";
 import type { RebacStore, TeamRecord } from "./store-contract";
@@ -104,17 +105,17 @@ const teamShareTuple = (jobId: string, teamId: string): RelationTuple => ({
   subjectRelation: "member",
 });
 
-/** Everything the user can see, loaded with at most three tuple queries. */
-async function loadJobAccess(store: RebacStore, scope: TenantScope, userId: string): Promise<JobAccess> {
+/** Everything the user can see of one record type, loaded with at most three tuple queries. */
+async function loadRecordAccess(store: RebacStore, scope: TenantScope, userId: string, objectType: string): Promise<RecordAccess> {
   const own = await store.listTuples(scope, { subjectType: "user", subjectIds: [userId] });
   const { leads, memberOf } = teamsOf(userId, own);
   const [ledTeams, teamShares] = await Promise.all([
     leads.length ? store.listTuples(scope, { objectType: "team", objectIds: leads }) : Promise.resolve([]),
     memberOf.length
-      ? store.listTuples(scope, { objectType: "job", relation: "shared_with", subjectType: "team", subjectIds: memberOf })
+      ? store.listTuples(scope, { objectType, relation: "shared_with", subjectType: "team", subjectIds: memberOf })
       : Promise.resolve([]),
   ]);
-  return jobAccess(userId, { own, ledTeams, teamShares });
+  return recordAccess(userId, objectType, { own, ledTeams, teamShares });
 }
 
 /**
@@ -185,15 +186,24 @@ export function createRebacModel(store: RebacStore): AuthModel {
       });
     },
 
+    // The record type's rule (src/wardstack/record-types.ts), plus relationships:
+    // the lead of a team the assignee is on, and records shared with a team.
     async canView(scope, actor, ref) {
-      if (actor.capabilities.has("jobs:view_all") || ref.assigneeId === actor.userId) return true;
-      return canSeeJob(await loadJobAccess(store, scope, actor.userId), ref);
+      const rule = recordTypeRule(ref.type);
+      if (!rule) return false;
+      if (!rule.assignee) return true;
+      if (rule.viewAll && actor.capabilities.has(rule.viewAll)) return true;
+      if (ref.assigneeId !== null && ref.assigneeId === actor.userId) return true;
+      return canSeeRecord(await loadRecordAccess(store, scope, actor.userId, ref.type), ref);
     },
 
-    async visibilityFilter(scope, actor) {
-      if (actor.capabilities.has("jobs:view_all")) return { all: true };
-      const access = await loadJobAccess(store, scope, actor.userId);
-      return { assigneeIds: access.assigneeIds, ids: access.jobIds };
+    async visibilityFilter(scope, actor, type) {
+      const rule = recordTypeRule(type);
+      if (!rule) return {}; // no criteria: matches nothing
+      if (!rule.assignee) return { all: true };
+      if (rule.viewAll && actor.capabilities.has(rule.viewAll)) return { all: true };
+      const access = await loadRecordAccess(store, scope, actor.userId, type);
+      return { assigneeIds: access.assigneeIds, ids: access.recordIds };
     },
 
     /** Demo: in a scope with both field staff, staff2 leads "Field crew" and staff is a member. */
