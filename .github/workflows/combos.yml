@@ -11,6 +11,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # release.yml runs this as its gate before publishing.
+  workflow_call:
 
 # Least privilege: read the repository, nothing else. No secrets are used.
 permissions:

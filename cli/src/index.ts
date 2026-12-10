@@ -244,7 +244,13 @@ async function main() {
   const pm = packageManager();
   if (!args["no-install"]) {
     p.log.step(`Installing dependencies with ${pm} …`);
-    const install = spawnSync(pm, ["install"], { cwd: targetDir, stdio: "inherit", shell: process.platform === "win32" });
+    // Windows runs npm/pnpm/yarn through a shell (they are .cmd files). One command
+    // string, not an argument list: Node 24 deprecates arguments with shell: true
+    // (DEP0190). `pm` is one of four fixed names, never user input.
+    const install =
+      process.platform === "win32"
+        ? spawnSync(`${pm} install`, { cwd: targetDir, stdio: "inherit", shell: true })
+        : spawnSync(pm, ["install"], { cwd: targetDir, stdio: "inherit" });
     if (install.status !== 0) p.log.warn(`${pm} install failed. Run it yourself inside the project.`);
   }
 

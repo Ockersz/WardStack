@@ -1,0 +1,74 @@
+# Publishes create-wardstack to npm when a version tag is pushed (v1.2.3, or
+# v1.2.3-beta.1 for a prerelease on the "next" dist-tag).
+#
+# 1. Every combination runs through the full gate first (the same workflow as
+#    every push: combos.yml). Nothing is published unless all of them pass.
+# 2. npm Trusted Publishing: npm accepts a short-lived OIDC token from this
+#    workflow instead of a stored npm token, so there is no NPM_TOKEN secret to
+#    leak or rotate. npm records a provenance attestation that links the
+#    published package to this repository, workflow and commit.
+#
+# One-time setup on npmjs.com (package settings -> Trusted publishing):
+# GitHub Actions, this repository, workflow file "release.yml", environment
+# "npm". See docs/releasing.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Every combination
+    uses: ./.github/workflows/combos.yml
+
+  publish:
+    name: Publish to npm
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Lets the repository require approval or limit who can release, and is
+    # part of the trusted publisher identity npm checks.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # the OIDC token for npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@^11.5.1
+      - run: npm ci
+      - name: The tag matches cli/package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(node -p 'require("./cli/package.json").version')
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match cli/package.json version $version"
+            exit 1
+          fi
+      - run: npm run typecheck:cli
+      - run: npm run test:cli
+      # prepack builds dist/ and copies templates/ into the package.
+      - name: Publish with provenance
+        working-directory: cli
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          case "$TAG" in
+            *-*) npm publish --provenance --access public --tag next ;;
+            *) npm publish --provenance --access public ;;
+          esac
