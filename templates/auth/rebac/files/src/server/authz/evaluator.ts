@@ -10,6 +10,7 @@
  *   team:<id>#member@user:<id>               team membership
  *   job:<id>#shared_with@team:<id>#member    a job shared with everyone on a team
  *   job:<id>#shared_with@user:<id>           a job shared with one person
+ *   permission:<slug>#granted@role:<ROLE>#member   what a role may do (the Role Matrix)
  *
  * `job#assignee` is not a tuple: it is the job's `assignee_id` column, passed in
  * by the service, so there is one source of truth.
@@ -55,6 +56,19 @@ export function isTeamTuple(t: RelationTuple): t is RelationTuple & { relation: 
 export function organizationRoles(userId: string, tuples: RelationTuple[], knownRoles: readonly string[]): string[] {
   const roles = tuples.filter((t) => isRoleTuple(t, userId) && knownRoles.includes(t.relation)).map((t) => t.relation);
   return [...new Set(roles)].sort();
+}
+
+/** A Role Matrix grant: permission:<slug>#granted@role:<ROLE>#member. */
+export function isGrantTuple(t: RelationTuple): boolean {
+  return t.objectType === "permission" && t.relation === "granted" && t.subjectType === "role" && t.subjectRelation === "member" && t.objectId !== "" && t.subjectId !== "";
+}
+
+/** role -> granted slugs (as stored; the caller drops slugs it does not know). Only well-formed grant tuples count. */
+export function roleGrants(tuples: RelationTuple[], roles: readonly string[]): Record<string, string[]> {
+  const out: Record<string, string[]> = Object.fromEntries(roles.map((r) => [r, [] as string[]]));
+  for (const t of tuples) if (isGrantTuple(t) && roles.includes(t.subjectId)) out[t.subjectId]!.push(t.objectId);
+  for (const r of roles) out[r] = [...new Set(out[r])].sort();
+  return out;
 }
 
 /** Teams the user leads, and every team they belong to (leads included). */

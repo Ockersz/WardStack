@@ -241,7 +241,7 @@ try {
 
   await logout();
   await quickLogin("Owner");
-  if (auth === "rbac") await roleMatrixChecks();
+  if (auth === "rbac" || auth === "rebac") await roleMatrixChecks();
 
   // Owner: create a user
   const stamp = Date.now();

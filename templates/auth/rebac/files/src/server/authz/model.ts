@@ -7,6 +7,7 @@ import {
   assertCan,
   defaultRoles,
   isPermissionSlug,
+  permissions,
   superRoleNames,
   type Actor,
   type PermissionSlug,
@@ -15,11 +16,13 @@ import {
 import { auditBy, type AuditRecorder } from "@/wardstack/services/audit";
 import {
   canSeeJob,
+  isGrantTuple,
   isRoleTuple,
   isTeamTuple,
   jobAccess,
   ORGANIZATION_ID,
   organizationRoles,
+  roleGrants,
   teamsOf,
   type JobAccess,
   type RelationTuple,
@@ -27,8 +30,52 @@ import {
 import type { RebacStore, TeamRecord } from "./store-contract";
 
 const roleDefinitions = defaultRoles as Record<string, RoleDefinition>;
-/** Role names are the organization relations. What each may do is `permissions.config.ts` (the schema, in code). */
+/** Role names (from permissions.config.ts) are the organization relations. */
 export const ROLE_NAMES: readonly string[] = Object.keys(roleDefinitions);
+const isLocked = (role: string) => superRoleNames.includes(role);
+const EDITABLE_ROLES = ROLE_NAMES.filter((r) => !isLocked(r));
+
+/** What a role may do in this scope: permission:<slug>#granted@role:<ROLE>#member. */
+const grantTuple = (role: string, slug: string): RelationTuple => ({
+  objectType: "permission",
+  objectId: slug,
+  relation: "granted",
+  subjectType: "role",
+  subjectId: role,
+  subjectRelation: "member",
+});
+
+/** Marks a role's defaults as applied in this scope: after that, the Role Matrix owns its grants. */
+const initializedTuple = (role: string): RelationTuple => ({
+  objectType: "role",
+  objectId: role,
+  relation: "initialized",
+  subjectType: "organization",
+  subjectId: ORGANIZATION_ID,
+  subjectRelation: "",
+});
+
+/** role -> granted, known slugs in this scope. Super roles are not stored: they always hold everything. */
+async function loadGrants(store: RebacStore, scope: TenantScope, roles: readonly string[]): Promise<Record<string, PermissionSlug[]>> {
+  const tuples = roles.length ? await store.listTuples(scope, { objectType: "permission", subjectType: "role", subjectIds: [...roles] }) : [];
+  const grants = roleGrants(tuples, roles);
+  return Object.fromEntries(Object.entries(grants).map(([r, slugs]) => [r, slugs.filter(isPermissionSlug)]));
+}
+
+/** Applies the config's defaults to every editable role not yet initialized in this scope. Returns those roles. */
+async function applyDefaults(store: RebacStore, scope: TenantScope): Promise<string[]> {
+  const markers = await store.listTuples(scope, { objectType: "role", relation: "initialized" });
+  const done = new Set(markers.filter((t) => t.subjectType === "organization").map((t) => t.objectId));
+  const pending = EDITABLE_ROLES.filter((r) => !done.has(r));
+  const add: RelationTuple[] = [];
+  for (const role of pending) {
+    const defaults = roleDefinitions[role]!.permissions;
+    if (Array.isArray(defaults)) for (const slug of defaults) add.push(grantTuple(role, slug));
+    add.push(initializedTuple(role));
+  }
+  if (add.length) await store.writeTuples(scope, { add });
+  return pending;
+}
 
 const roleTuple = (userId: string, role: string): RelationTuple => ({
   objectType: "organization",
@@ -72,13 +119,12 @@ async function loadJobAccess(store: RebacStore, scope: TenantScope, userId: stri
 
 /**
  * Relationship-based access control. Roles are relations on the organization
- * (`organization:self#MANAGER@user:<id>`), and give the permissions listed for
- * them in permissions.config.ts. Which jobs a person sees comes from
- * relationships: assignee, team lead of the assignee, or shared with them.
+ * (`organization:self#MANAGER@user:<id>`); what each role may do is stored per
+ * scope as grant tuples (the Role Matrix), seeded once from permissions.config.ts.
+ * Which jobs a person sees comes from relationships: assignee, team lead of the
+ * assignee, or shared with them.
  */
 export function createRebacModel(store: RebacStore): AuthModel {
-  const isLocked = (role: string) => superRoleNames.includes(role);
-
   async function rolesOf(scope: TenantScope, userId: string): Promise<string[]> {
     const own = await store.listTuples(scope, { objectType: "organization", subjectType: "user", subjectIds: [userId] });
     return organizationRoles(userId, own, ROLE_NAMES);
@@ -89,27 +135,38 @@ export function createRebacModel(store: RebacStore): AuthModel {
 
     async getCapabilities(scope, userId) {
       const roles = await rolesOf(scope, userId);
+      // Super roles always hold everything, even if no grant is stored.
       if (roles.some(isLocked)) return [...allPermissionSlugs];
-      const slugs = new Set<PermissionSlug>();
-      for (const role of roles) {
-        const granted = roleDefinitions[role]?.permissions;
-        if (Array.isArray(granted)) for (const slug of granted) if (isPermissionSlug(slug)) slugs.add(slug);
-      }
-      return [...slugs];
+      const grants = await loadGrants(store, scope, roles);
+      return [...new Set(Object.values(grants).flat())];
     },
 
-    /** Permissions live in code, so there is nothing to upsert. Removes role tuples for roles no longer in the config. */
+    /**
+     * For every scope: applies the defaults to roles not yet initialized there
+     * (afterwards the Role Matrix owns them), and removes grants of slugs and
+     * roles that left the config, and role tuples of roles that left it.
+     */
     async sync(scopes) {
+      const removed = new Set<string>();
+      const rolesCreated = new Set<string>();
       for (const scope of scopes) {
-        const tuples = await store.listTuples(scope, { objectType: "organization" });
-        const stale = tuples.filter((t) => isRoleTuple(t) && !ROLE_NAMES.includes(t.relation));
-        if (stale.length) await store.writeTuples(scope, { remove: stale });
+        for (const role of await applyDefaults(store, scope)) rolesCreated.add(role);
+        const [organization, grants] = await Promise.all([
+          store.listTuples(scope, { objectType: "organization" }),
+          store.listTuples(scope, { objectType: "permission", relation: "granted" }),
+        ]);
+        const staleRoles = organization.filter((t) => isRoleTuple(t) && !ROLE_NAMES.includes(t.relation));
+        const staleGrants = grants.filter((t) => isGrantTuple(t) && (!isPermissionSlug(t.objectId) || !EDITABLE_ROLES.includes(t.subjectId)));
+        for (const t of staleGrants) if (!isPermissionSlug(t.objectId)) removed.add(t.objectId);
+        if (staleRoles.length || staleGrants.length) await store.writeTuples(scope, { remove: [...staleRoles, ...staleGrants] });
       }
-      return { permissionsUpserted: allPermissionSlugs.length, permissionsRemoved: [], rolesCreated: [] };
+      return { permissionsUpserted: allPermissionSlugs.length, permissionsRemoved: [...removed].sort(), rolesCreated: [...rolesCreated].sort() };
     },
 
-    /** A new organization needs no rows: its roles and their permissions come from the config. */
-    async initializeScope() {},
+    /** A new organization gets the config's default grants for every editable role. */
+    async initializeScope(scope) {
+      await applyDefaults(store, scope);
+    },
 
     async listRoles() {
       return ROLE_NAMES.map((name) => ({ name, description: roleDefinitions[name]?.description ?? null, locked: isLocked(name) }));
@@ -154,6 +211,55 @@ export function createRebacModel(store: RebacStore): AuthModel {
 }
 
 export const DEMO_TEAM = "Field crew";
+
+// ---------- Role Matrix (admin) ----------
+
+/**
+ * Role Matrix service: the same interface as RBAC's, so the same pages work.
+ * Needs roles:manage. Locked (super) roles cannot be edited. Reads and writes
+ * only the actor's scope. Changes are audited as roles:update.
+ */
+export function createRoleMatrixService(store: RebacStore, model: AuthModel, audit: AuditRecorder) {
+  return {
+    async get(actor: Actor) {
+      assertCan(actor, "roles:manage");
+      const roles = await model.listRoles();
+      const grants = await loadGrants(store, actor.scope, EDITABLE_ROLES);
+      return {
+        roles,
+        permissions: allPermissionSlugs.map((slug) => ({ slug, description: permissions[slug] })),
+        grants: Object.fromEntries(roles.map((r) => [r.name, r.locked ? [...allPermissionSlugs] : (grants[r.name] ?? [])])) as Record<string, PermissionSlug[]>,
+      };
+    },
+
+    /** Replaces grants, in the actor's scope, for every editable role listed in `grants`. */
+    async save(actor: Actor, grants: Record<string, string[]>) {
+      assertCan(actor, "roles:manage");
+      for (const [roleName, slugs] of Object.entries(grants)) {
+        if (!ROLE_NAMES.includes(roleName)) throw new ValidationError({ _form: `Unknown role: ${roleName}` });
+        if (isLocked(roleName)) throw new ForbiddenError(undefined, `${roleName} always has every permission and cannot be edited.`);
+        const bad = slugs.filter((s) => !isPermissionSlug(s));
+        if (bad.length) throw new ValidationError({ _form: `Unknown permission: ${bad.join(", ")}` });
+      }
+      // Saving a role counts as initializing it: db:seed will not bring its defaults back.
+      await applyDefaults(store, actor.scope);
+      const current = await loadGrants(store, actor.scope, Object.keys(grants));
+      for (const [roleName, slugs] of Object.entries(grants)) {
+        const before: string[] = current[roleName] ?? [];
+        const next = [...new Set(slugs)].sort();
+        await store.writeTuples(actor.scope, {
+          remove: before.filter((s) => !next.includes(s)).map((s) => grantTuple(roleName, s)),
+          add: next.filter((s) => !before.includes(s)).map((s) => grantTuple(roleName, s)),
+        });
+        // One audit entry per role whose grants actually changed (slugs only: allow-listed).
+        const changes = diffChanges({ permissions: [...before].sort() }, { permissions: next }, ["permissions"]);
+        if (changes) {
+          await audit.record(actor.scope, auditBy(actor, { action: "roles:update", resourceType: "role", resourceId: roleName, changes }));
+        }
+      }
+    },
+  };
+}
 
 // ---------- Teams (admin) ----------
 

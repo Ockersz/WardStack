@@ -5,7 +5,7 @@ import { allPermissionSlugs, defaultRoles, superRoleNames, type Actor, type Role
 import { createJobsService } from "@/wardstack/services/jobs";
 import { createMemoryStore } from "@/wardstack/testing/memory-store";
 import { canSeeJob, jobAccess, type RelationTuple } from "./evaluator";
-import { createRebacModel, createTeamService, DEMO_TEAM, ROLE_NAMES } from "./model";
+import { createRebacModel, createRoleMatrixService, createTeamService, DEMO_TEAM, ROLE_NAMES } from "./model";
 import type { RebacStore, TeamRecord, TupleFilter } from "./store-contract";
 
 /** In-memory RebacStore with the same semantics as the SQL implementations (scoped, fail closed, unique names). */
@@ -102,6 +102,9 @@ async function setup() {
   const model = createRebacModel(store);
   const jobs = createJobsService(data, model);
   const teams = createTeamService(store, data, data.audit, model);
+  const matrix = createRoleMatrixService(store, model, data.audit);
+  // As db:seed does for a new organization: the config's default grants.
+  await model.initializeScope(A);
 
   async function user(email: string, scope: TenantScope, role: string) {
     const u = await data.users.create({ email, name: email, passwordHash: "x" });
@@ -132,7 +135,7 @@ async function setup() {
   const base = { title: "Job", customerName: "Acme", address: "1 Main St" };
   const manager = await actor(ids.manager);
   const job = async (title: string, assigneeId: string | null) => jobs.create(manager, { ...base, title, assigneeId });
-  return { data, store, tuples, model, jobs, teams, ids, user, actor, job, admin: await actor(ids.admin), manager };
+  return { data, store, tuples, model, jobs, teams, matrix, ids, user, actor, job, admin: await actor(ids.admin), manager };
 }
 
 describe("ReBAC model", () => {
@@ -172,6 +175,54 @@ describe("ReBAC model", () => {
       await t.model.setUserRoles(B, t.ids.lead, [superRole]);
       expect(await t.model.getUserRoles(A, t.ids.lead)).toEqual([viewOnlyRole]);
       expect(await t.model.getUserRoles(B, t.ids.lead)).toEqual([superRole]);
+    });
+  });
+
+  describe("role matrix", () => {
+    const editable = ROLE_NAMES.filter((r) => !superRoleNames.includes(r));
+
+    it("starts from the config's defaults, and the matrix then owns them (sync does not restore)", async () => {
+      const { grants } = await t.matrix.get(t.admin);
+      for (const role of editable) expect([...grants[role]!].sort()).toEqual([...(roleDefs[role]!.permissions as readonly string[])].sort());
+      expect(grants[superRole]).toEqual(allPermissionSlugs);
+
+      const reduced = grants[viewOnlyRole]!.filter((s) => s !== "jobs:view");
+      await t.matrix.save(t.admin, { [viewOnlyRole]: reduced });
+      expect(await t.model.getCapabilities(A, t.ids.lead)).not.toContain("jobs:view");
+      const report = await t.model.sync([A]);
+      expect(report.rolesCreated).toEqual([]);
+      expect((await t.matrix.get(t.admin)).grants[viewOnlyRole]).toEqual(reduced);
+    });
+
+    it("refuses locked roles, unknown roles and unknown permissions, and needs roles:manage", async () => {
+      await expect(t.matrix.save(t.admin, { [superRole]: [] })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(t.matrix.save(t.admin, { NOPE: [] })).rejects.toBeInstanceOf(ValidationError);
+      await expect(t.matrix.save(t.admin, { [viewOnlyRole]: ["jobs:fly"] })).rejects.toBeInstanceOf(ValidationError);
+      await expect(t.matrix.get(await t.actor(t.ids.lead))).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("audits each changed role as roles:update, with slugs only", async () => {
+      const { grants } = await t.matrix.get(t.admin);
+      await t.matrix.save(t.admin, { [viewOnlyRole]: [...grants[viewOnlyRole]!, "users:view"], [viewAllRole]: grants[viewAllRole]! });
+      const entries = await t.data.audit.list(A, { action: "roles:update" });
+      expect(entries.map((e) => e.resourceId)).toEqual([viewOnlyRole]);
+      expect(JSON.stringify(entries[0]!.changes)).toContain("users:view");
+    });
+
+    it("sync removes grants of permissions that left the config", async () => {
+      await t.store.writeTuples(A, { add: [{ objectType: "permission", objectId: "ghost:fly", relation: "granted", subjectType: "role", subjectId: viewOnlyRole, subjectRelation: "member" }] });
+      const report = await t.model.sync([A]);
+      expect(report.permissionsRemoved).toEqual(["ghost:fly"]);
+      expect(t.tuples.some((x) => x.objectId === "ghost:fly")).toBe(false);
+    });
+
+    it.runIf(TENANCY === "multi")("keeps grants per organization", async () => {
+      await t.model.initializeScope(B);
+      await t.matrix.save(t.admin, { [viewOnlyRole]: [] });
+      await t.data.members.add(B, t.ids.lead);
+      await t.model.setUserRoles(B, t.ids.lead, [viewOnlyRole]);
+      expect(await t.model.getCapabilities(A, t.ids.lead)).toEqual([]);
+      expect((await t.model.getCapabilities(B, t.ids.lead)).length).toBeGreaterThan(0);
     });
   });
 

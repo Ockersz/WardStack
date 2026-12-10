@@ -283,7 +283,10 @@ async function main() {
   } else if (auth === "rebac") {
     check("admin teams page lists the demo team and its lead", adminRoles.status === 200 && adminRoles.text.includes("Field crew") && adminRoles.text.includes("Theo Tech"));
     const [roles, policies] = await Promise.all([request("/admin/roles", { cookie: admin.cookie }), request("/admin/policies", { cookie: admin.cookie })]);
-    check("ReBAC has no role matrix or policy manager (404)", roles.status === 404 && policies.status === 404, `${roles.status}/${policies.status}`);
+    check("admin role matrix renders (ReBAC grants)", roles.status === 200 && roles.text.includes("jobs:edit_pricing") && roles.text.includes("ADMIN (all)"));
+    check("ReBAC has no policy manager (404)", policies.status === 404, String(policies.status));
+    const supMatrix = await request("/admin/roles", { cookie: supervisor.cookie });
+    check("supervisor /admin/roles -> /forbidden", [302, 307, 308].includes(supMatrix.status) ? (supMatrix.headers.get("location") ?? "").includes("/forbidden") : supMatrix.text.includes("/forbidden"), String(supMatrix.status));
   } else {
     check("admin role matrix renders", adminRoles.status === 200 && adminRoles.text.includes("jobs:edit_pricing") && adminRoles.text.includes("ADMIN (all)"));
   }

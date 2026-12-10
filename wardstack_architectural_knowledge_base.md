@@ -227,7 +227,7 @@ All authorization templates will expose the exact same `<Can />` React interface
 2. **ReBAC Overlay (`--auth rebac`, beta; design in `docs/design/rebac.md`):**
    * Relationship tuples in the project's own database (`rebac_tuples`, `rebac_teams`), evaluated by a small dependency-free evaluator. No OpenFGA server to run.
    * Roles give permissions (from `permissions.config.ts`); relationships decide **which records**: a job is visible to its assignee, the lead of the assignee's team, and everyone on a team it is shared with. Services ask the model through `AuthModel.canView` / `visibilityFilter`, so RBAC and ABAC use the same path.
-   * Includes a Teams manager (`/admin/teams`: leads, members, shared jobs). Team changes are audited.
+   * Includes the Role Matrix (role permissions stored as grant tuples, per organization) and a Teams manager (`/admin/teams`: leads, members, shared jobs). Both are audited.
    * Not yet (version 2): per-record actions (e.g. "editor of this job" without `jobs:edit`), nested teams, sharing from the job page.
 
 ### Phase 4: Multi-Stack Expansion (Beyond Next.js)

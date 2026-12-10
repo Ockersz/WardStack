@@ -401,9 +401,10 @@ function checkAuth(targetDir: string, auth: string, paths: FrameworkPaths) {
     for (const f of ["src/server/db/schema/rbac.ts", paths.roles]) assert.ok(!has(f), `no ${f} with ABAC`);
     assert.match(index, /\/admin\/policies/);
   } else if (auth === "rebac") {
-    for (const f of ["src/server/authz/evaluator.ts", "src/server/db/schema/rebac.ts", paths.teams, paths.team]) assert.ok(has(f), f);
-    for (const f of ["src/server/db/schema/rbac.ts", "src/server/db/schema/abac.ts", paths.roles, paths.policies]) assert.ok(!has(f), `no ${f} with ReBAC`);
+    for (const f of ["src/server/authz/evaluator.ts", "src/server/db/schema/rebac.ts", paths.teams, paths.team, paths.roles]) assert.ok(has(f), f);
+    for (const f of ["src/server/db/schema/rbac.ts", "src/server/db/schema/abac.ts", paths.policies]) assert.ok(!has(f), `no ${f} with ReBAC`);
     assert.match(index, /\/admin\/teams/);
+    assert.match(index, /export const roleMatrix = /);
     assert.match(read(targetDir, "src/server/authz/evaluator.ts"), /export function jobAccess/);
   } else if (auth === "rbac") {
     for (const f of ["src/server/db/schema/rbac.ts", paths.roles]) assert.ok(has(f), f);
