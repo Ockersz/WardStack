@@ -150,9 +150,19 @@ const quickLogin = async (label) => {
  * internally): Playwright then reports "Clicking the checkbox did not change its state".
  */
 async function setChecked(locator, value) {
+  await hydrated(locator);
+  await locator.setChecked(value);
+}
+
+/**
+ * Waits until React has hydrated this element. After a full page load, a TanStack
+ * Start form does nothing until its JavaScript runs (it has no HTML fallback), so a
+ * test clicking sooner, on a slow machine, loses the click.
+ */
+async function hydrated(locator) {
   await locator.waitFor();
   await page.waitForFunction((el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$")), await locator.elementHandle());
-  await locator.setChecked(value);
+  return locator;
 }
 
 /**
@@ -232,8 +242,7 @@ async function invoiceChecks(stamp) {
 
   // Bypass the browser's own required check to prove the server validates too.
   // After hydration: changing server-rendered HTML first would be a hydration mismatch.
-  const titleInput = page.getByLabel("Title");
-  await page.waitForFunction((el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$")), await titleInput.elementHandle());
+  const titleInput = await hydrated(page.getByLabel("Title"));
   await titleInput.evaluate((el) => el.removeAttribute("required"));
   await page.getByLabel("Title").fill("");
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -254,6 +263,7 @@ async function invoiceChecks(stamp) {
   check("staff does not see an unassigned invoice", (await page.getByText(`Unassigned invoice ${stamp}`).count()) === 0);
   check("staff has no New invoice button (no invoices:create)", (await page.getByRole("link", { name: "New invoice" }).count()) === 0);
   await page.goto(invoiceUrl);
+  await hydrated(page.getByRole("button", { name: "Save changes" }));
   check("guarded Amount is disabled for staff (no invoices:edit_amount)", await page.getByLabel("Amount (USD)").isDisabled());
   check("the rest stays editable (invoices:edit)", !(await page.getByLabel("Title").isDisabled()));
   check("staff has no Delete button (no invoices:delete)", (await page.getByRole("button", { name: "Delete invoice" }).count()) === 0);
@@ -269,6 +279,7 @@ async function invoiceChecks(stamp) {
   await quickLogin("Owner");
   await grantStaff(["invoices:view", "invoices:edit"], false, policyName);
   await page.goto(invoiceUrl);
+  await hydrated(page.getByRole("button", { name: "Delete invoice" }));
   const dialogsBefore = dialogsAccepted;
   await page.getByRole("button", { name: "Delete invoice" }).click();
   await page.waitForURL((url) => url.pathname.endsWith("/invoices"));
