@@ -43,7 +43,7 @@ export function LinkButton({ href, children, variant, size, LinkComponent }: Lin
 }
 
 export function TextLink({ href, children, LinkComponent }: TextLinkProps) {
-  const className = "font-medium text-primary underline-offset-4 hover:underline";
+  const className = "font-medium text-primary-text underline-offset-4 hover:underline";
   return LinkComponent ? (
     <LinkComponent href={href} className={className}>
       {children}

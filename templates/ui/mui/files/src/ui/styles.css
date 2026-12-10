@@ -4,7 +4,7 @@
  * (injected by <ThemeProvider>). Never hardcode brand colors here.
  */
 :focus-visible {
-  outline: 2px solid var(--ws-primary);
+  outline: 2px solid var(--ws-primary-text);
   outline-offset: 2px;
 }
 

@@ -54,7 +54,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ws-primary);
+  outline: 2px solid var(--ws-primary-text);
   outline-offset: 2px;
 }
 
@@ -116,7 +116,7 @@ textarea {
 }
 
 .ws-link {
-  color: var(--ws-primary);
+  color: var(--ws-primary-text);
   font-weight: 500;
   text-decoration: none;
   text-underline-offset: 4px;
@@ -152,8 +152,8 @@ textarea {
 }
 .ws-control:focus {
   outline: none;
-  border-color: var(--ws-primary);
-  box-shadow: 0 0 0 1px var(--ws-primary);
+  border-color: var(--ws-primary-text);
+  box-shadow: 0 0 0 1px var(--ws-primary-text);
 }
 .ws-control:disabled {
   cursor: not-allowed;
@@ -685,6 +685,7 @@ textarea {
     top: 0;
     flex-shrink: 0;
     width: var(--ws-sidebar-width);
+    border-right: 1px solid var(--ws-sidebar-border);
     height: 100vh;
     overflow-y: auto;
   }

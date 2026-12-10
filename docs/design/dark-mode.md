@@ -1,11 +1,13 @@
 # Design note: dark mode (light, dark and system color modes)
 
-Status: **accepted** (all six recommendations in §9). Step 1 is built (light only); steps 2 to 4 are next.
+Status: **accepted** (all six recommendations in §9). Steps 1 (shared palette) and 2 (dark palette, system mode) are built; step 3 (toggle and cookie) and step 4 (docs) are next.
 Audience: WardStack maintainers and agents working in this repository.
 
 ## Changes made during implementation
 
-The sections below are the design as accepted. Step 1 changed or settled these points:
+The sections below are the design as accepted. Building it changed or settled these points.
+
+Step 1 (shared palette, light only):
 
 - **Token names.** `neutralPalette.light` in `src/wardstack/theme.ts` holds `bg`, `surface`, `surfaceMuted`, `surfaceHover`, `border`, `borderStrong`, `divider`, `text`, `textBody`, `textMuted`, `textFaint`, `disabledBg`, `danger`, `dangerHover`, `dangerForeground`, `shadowSm`, `shadowLg` and five tones (`neutral`, `info`, `success`, `warning`, `danger`, each `bg`/`text`/`border`). They are emitted as `--ws-<kebab-name>` and `--ws-<tone>-<part>`, plus `--ws-sidebar-width`. `themeToCssText()` also sets `color-scheme: light`, which the kits no longer set themselves.
 - **Tailwind class names:** `bg-page`, `bg-surface`, `bg-surface-muted`, `bg-surface-hover`, `border-line`, `border-line-strong`, `divide-divider`, `text-fg`, `text-fg-body`, `text-fg-muted`, `text-fg-faint`, `bg-disabled`, `bg-danger`, and `bg-tone-<tone>` / `text-tone-<tone>-fg` / `border-tone-<tone>-line`. The sidebar overlays use `sidebar-foreground/10` instead of `white/10`, as vanilla already did, so the boundary rule needs no exception.
@@ -20,7 +22,26 @@ The sections below are the design as accepted. Step 1 changed or settled these p
 - **Found while testing, for step 2:**
   - Placeholder text (`textFaint`, `#94a3b8` on white) is about 2.6:1.
   - Input borders (`borderStrong` on white) are about 1.5:1.
-  - Both were like this before step 1, in every kit. The dark palette should not copy them, and the light values should be raised in step 2.
+  - Both were like this before step 1, in every kit. Step 2 fixed them (below).
+
+Step 2 (dark palette and system mode):
+
+- **The default is `colorMode: "system"` from step 2,** not `"light"` until step 3. Following the operating system is complete without a toggle, and the browser test needs it to check dark pages.
+- **The MUI risk (§7.1) is solved without a script.** MUI's theme uses `cssVariables: { colorSchemeSelector: "media" }` with a light and a dark `colorSchemes`. `createWardstackTheme` wraps two theme functions so MUI uses the same selectors as the other kits (`colorSchemeRules` and `colorSchemeConditions` in core):
+  - `theme.generateStyleSheets` moves MUI's dark variables from the bare `@media (prefers-color-scheme: dark) :root` rule to `:root[data-theme="dark"]` and, in system mode, `@media (...) { :root:not([data-theme]) }`. It throws if MUI's output changes shape, and `src/ui/mui-theme.test.ts` checks the result.
+  - `theme.applyStyles("dark", ...)`, which MUI components use for dark-only styles, emits the same conditions.
+  - The provider gets `defaultMode="light"` and `storageManager={null}`. MUI's own JavaScript mode state then never changes and nothing is stored in `localStorage`, so the server and the browser render identical markup. The colors change through CSS variables only.
+  - Kit code reads `theme.vars.palette` (CSS variables), never `theme.palette` (resolved light colors).
+  - `MuiPaper` has `backgroundImage: "none"`: MUI's dark mode otherwise lightens raised surfaces (the login card turned gray), and cards should use the shared surface color like the other kits.
+- **Neither fallback in §7.1 was needed.**
+- **Placeholder and input-border contrast raised** in the light palette: `textFaint` `#687387` (4.5:1 on the page) and `borderStrong` `#8591a4` (3:1). MUI's outlined inputs use `var(--ws-border-strong)` too. The secondary link-button border is `var(--ws-border-strong)` as well.
+- **`--ws-primary-text`** is per scheme, from `withContrast()` in the new pure module `src/wardstack/color.ts` (contrast, mix). It is used for text links, focus outlines and input focus rings in every kit. Buttons and checkboxes keep `--ws-primary`.
+- **`--ws-sidebar-border`** (transparent in light, a slate hairline in dark) is the sidebar's right edge.
+- **`ThemeSettings`** (in `theme.ts`) is the widened type of the config's `theme` section, so helpers and tests can take other brand colors and modes.
+- **MUI's info, success and warning colors stay MUI's own.** MUI already gives them dark variants, and they read well in both modes.
+- **Tests:**
+  - `theme.test.ts` checks both palettes: 4.5:1 for text (placeholders included), 3:1 for input borders, the same keys in both, `--ws-primary-text` for eight brand colors from white to black, and the rule placement for all three modes.
+  - `tests/browser.mjs` checks the light page in the main (light) context. A second context with `colorScheme: "dark"` signs in and checks that `/jobs`, the access page and a form are dark with light text, with no console errors or hydration warnings.
 
 ## 1. Where things stand
 

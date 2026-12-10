@@ -102,6 +102,7 @@ export function ShellFrame({ sidebar: content, children }: { sidebar: ReactNode;
           bgcolor: sidebar.bg,
           color: sidebar.fg,
           width: { md: "var(--ws-sidebar-width)" },
+          borderRight: { md: "1px solid var(--ws-sidebar-border)" },
           flexShrink: { md: 0 },
           position: { md: "sticky" },
           top: { md: 0 },

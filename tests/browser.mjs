@@ -32,17 +32,67 @@ async function launch() {
 }
 
 const browser = await launch();
-const page = await browser.newPage();
+const page = await browser.newPage({ colorScheme: "light" });
 // Console errors and uncaught exceptions, e.g. React hydration mismatches. Failed
 // HTTP loads are expected: the test opens 403/404 pages on purpose.
 const pageErrors = [];
 const firstLine = (s) => String(s).split(/\r?\n/)[0].slice(0, 200);
-page.on("pageerror", (e) => pageErrors.push(`exception: ${firstLine(e.message)}`));
-page.on("console", (m) => {
-  const text = m.text();
-  const relevant = m.type() === "error" || (m.type() === "warning" && /hydrat|did not match|mismatch/i.test(text));
-  if (relevant && !/Failed to load resource/.test(text)) pageErrors.push(`${m.type()}: ${firstLine(text)}`);
-});
+function watchErrors(p, label = "") {
+  p.on("pageerror", (e) => pageErrors.push(`${label}exception: ${firstLine(e.message)}`));
+  p.on("console", (m) => {
+    const text = m.text();
+    const relevant = m.type() === "error" || (m.type() === "warning" && /hydrat|did not match|mismatch/i.test(text));
+    if (relevant && !/Failed to load resource/.test(text)) pageErrors.push(`${label}${m.type()}: ${firstLine(text)}`);
+  });
+}
+watchErrors(page);
+
+/** Relative luminance (0 dark .. 1 light) of an element's computed color or background. */
+async function luminanceOf(p, selector, property) {
+  return p
+    .locator(selector)
+    .first()
+    .evaluate((el, prop) => {
+      const m = getComputedStyle(el)[prop].match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
+      const [r, g, b] = m.slice(0, 3).map((c) => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }, property);
+}
+
+/**
+ * Color modes. The generated config uses colorMode "system", so a browser set to
+ * dark gets dark pages (CSS only: no script, no hydration warning) and a light one
+ * light pages. Runs in its own context, with its own session.
+ */
+async function colorModeChecks() {
+  check("light browser: light page", (await luminanceOf(page, "body", "backgroundColor")) > 0.8);
+  const context = await browser.newContext({ colorScheme: "dark" });
+  const dark = await context.newPage();
+  watchErrors(dark, "[dark] ");
+  dark.setDefaultTimeout(60_000);
+  dark.setDefaultNavigationTimeout(120_000);
+  try {
+    await dark.goto(`${base}/login`);
+    await dark.getByLabel("Email").fill("admin@demo.com");
+    await dark.getByLabel("Password").fill("demo1234");
+    await dark.getByRole("button", { name: "Sign in" }).click();
+    await dark.waitForURL("**/jobs");
+    check("dark browser: page background is dark", (await luminanceOf(dark, "body", "backgroundColor")) < 0.05);
+    check("dark browser: heading text is light", (await luminanceOf(dark, "h1", "color")) > 0.5);
+    check("dark browser: table text is readable", (await luminanceOf(dark, "td", "color")) > 0.3);
+    await dark.goto(`${base}${ACCESS_PAGE}`);
+    await dark.getByRole("heading", { level: 1 }).waitFor();
+    check(`dark browser: ${ACCESS_PAGE} is dark`, (await luminanceOf(dark, "body", "backgroundColor")) < 0.05);
+    await dark.goto(`${base}/admin/users/new`);
+    await dark.getByLabel("Email").waitFor();
+    check("dark browser: input text is light", (await luminanceOf(dark, 'input[name="email"]', "color")) > 0.5);
+  } finally {
+    await context.close();
+  }
+}
 // `next dev` draws its indicator (a <nextjs-portal>) over the bottom-left corner,
 // where the sidebar's "Log out" button is. It is not part of the app: hide it so
 // clicks reach the page, whatever the UI kit's button sizes are.
@@ -322,6 +372,7 @@ try {
   } else {
     check("no organization switcher", (await page.getByLabel("Organization").count()) === 0);
   }
+  await colorModeChecks();
   check("no console errors or hydration warnings", pageErrors.length === 0, [...new Set(pageErrors)].slice(0, 5).join(" | "));
 } catch (e) {
   failures++;

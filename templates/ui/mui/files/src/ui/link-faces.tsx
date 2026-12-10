@@ -1,6 +1,6 @@
 "use client";
 
-import { alpha, styled } from "@mui/material/styles";
+import { styled } from "@mui/material/styles";
 import type { ButtonVariant, Size } from "@/wardstack/ui-contract";
 
 /*
@@ -15,11 +15,13 @@ type FaceProps = { variant: ButtonVariant; size: Size };
 export const ButtonFace = styled("span", {
   shouldForwardProp: (prop) => prop !== "variant" && prop !== "size",
 })<FaceProps>(({ theme, variant, size }) => {
+  // CSS variables (theme.vars), not resolved colors, so the face follows the color mode.
+  const p = (theme.vars ?? theme).palette;
   const palette = {
-    primary: { bg: theme.palette.primary.main, fg: theme.palette.primary.contrastText, hover: theme.palette.primary.dark, border: "transparent" },
-    danger: { bg: theme.palette.error.main, fg: theme.palette.error.contrastText, hover: theme.palette.error.dark, border: "transparent" },
-    secondary: { bg: "transparent", fg: theme.palette.text.primary, hover: theme.palette.action.hover, border: alpha(theme.palette.text.primary, 0.23) },
-    ghost: { bg: "transparent", fg: theme.palette.text.primary, hover: theme.palette.action.hover, border: "transparent" },
+    primary: { bg: p.primary.main, fg: p.primary.contrastText, hover: p.primary.dark, border: "transparent" },
+    danger: { bg: p.error.main, fg: p.error.contrastText, hover: p.error.dark, border: "transparent" },
+    secondary: { bg: "transparent", fg: p.text.primary, hover: p.action.hover, border: "var(--ws-border-strong)" },
+    ghost: { bg: "transparent", fg: p.text.primary, hover: p.action.hover, border: "transparent" },
   }[variant];
   return {
     ...theme.typography.button,
@@ -40,8 +42,9 @@ export const ButtonFace = styled("span", {
   };
 });
 
-export const TextLinkFace = styled("span")(({ theme }) => ({
-  color: theme.palette.primary.main,
+export const TextLinkFace = styled("span")(() => ({
+  // The brand color, lightened or darkened to 4.5:1 for the current scheme.
+  color: "var(--ws-primary-text)",
   fontWeight: 500,
   textUnderlineOffset: 4,
   "a:hover > &": { textDecoration: "underline" },

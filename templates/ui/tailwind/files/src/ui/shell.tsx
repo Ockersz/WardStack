@@ -85,7 +85,7 @@ function OrganizationSwitcher({ current, options, action }: OrganizationSwitcher
 export function AppShell({ brand, nav, user, footer, LinkComponent, organization, children }: AppShellProps) {
   return (
     <div className="min-h-screen md:flex md:bg-[linear-gradient(to_right,var(--ws-sidebar-bg)_var(--ws-sidebar-width),transparent_0)]">
-      <aside className="flex flex-col bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-(--ws-sidebar-width) md:shrink-0">
+      <aside className="flex flex-col bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-(--ws-sidebar-width) md:shrink-0 md:border-r md:border-sidebar-border">
         <div className="flex items-center gap-3 px-5 py-5">
           <Logo brand={brand} />
           <div className="min-w-0">

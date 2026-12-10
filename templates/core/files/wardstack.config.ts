@@ -23,6 +23,11 @@ export const wardstackConfig = {
     radius: "0.5rem",
     /** Compact table rows for data-heavy screens. */
     denseTables: true,
+    /**
+     * Light or dark pages. "system" follows each visitor's operating system.
+     * The sidebar keeps its brand colors in both modes.
+     */
+    colorMode: "system" as "light" | "dark" | "system",
   },
 } as const;
 

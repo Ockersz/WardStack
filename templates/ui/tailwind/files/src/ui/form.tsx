@@ -10,7 +10,7 @@ import { cn } from "./cn";
 
 const control =
   "block w-full rounded-ws border border-line-strong bg-surface px-3 py-2 text-sm shadow-sm " +
-  "placeholder:text-fg-faint focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary " +
+  "placeholder:text-fg-faint focus:border-primary-text focus:outline-none focus:ring-1 focus:ring-primary-text " +
   "disabled:cursor-not-allowed disabled:bg-disabled disabled:text-fg-muted " +
   "aria-invalid:border-danger";
 

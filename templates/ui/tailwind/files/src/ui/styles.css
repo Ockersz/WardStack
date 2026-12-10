@@ -20,6 +20,8 @@
    * never Tailwind's own palette (slate, red, white, ...), so every color
    * comes from one place and follows the theme.
    */
+  --color-primary-text: var(--ws-primary-text);
+  --color-sidebar-border: var(--ws-sidebar-border);
   --color-page: var(--ws-bg);
   --color-surface: var(--ws-surface);
   --color-surface-muted: var(--ws-surface-muted);
@@ -57,7 +59,7 @@
     @apply bg-page text-fg antialiased;
   }
   :focus-visible {
-    outline: 2px solid var(--ws-primary);
+    outline: 2px solid var(--ws-primary-text);
     outline-offset: 2px;
   }
 }
