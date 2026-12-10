@@ -339,6 +339,10 @@ try {
   // Owner: audit log, filtered through the real GET form.
   await page.getByRole("link", { name: "Audit log" }).click();
   await page.waitForURL("**/admin/audit");
+  // A client-side navigation from Users: the sidebar must follow it (a layout stays mounted).
+  const current = page.locator('a[aria-current="page"]');
+  await current.filter({ hasText: "Audit log" }).waitFor({ timeout: 5000 }).catch(() => {});
+  check("sidebar marks Audit log as current after navigating", (await current.count()) === 1 && (await current.innerText()).includes("Audit log"), await current.allInnerTexts().then((t) => t.join(", ")));
   await page.getByLabel("Action").selectOption("user:create");
   await page.getByRole("button", { name: "Filter" }).click();
   await page.waitForURL(/action=user%3Acreate/);

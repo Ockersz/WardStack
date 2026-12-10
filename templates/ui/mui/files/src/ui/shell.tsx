@@ -6,9 +6,11 @@ import { NavLinkFace, OrganizationSwitcher, ShellFrame, SidebarBrand, SidebarFoo
 export { AuthLayout } from "./shell-parts";
 
 /**
- * No "use client" here on purpose: the layout passes `LinkComponent={Link}`
- * from a server component, and functions cannot cross into client components.
- * Links are rendered here; everything MUI lives in ./shell-parts.
+ * No "use client" here on purpose: whoever renders AppShell passes
+ * `LinkComponent`, and a function cannot cross from a server component into a
+ * client one. It must work on either side (Next.js renders it from a client
+ * component so the active item follows navigation). Links are rendered here;
+ * everything MUI lives in ./shell-parts.
  */
 export function AppShell({ brand, nav, user, footer, LinkComponent, organization, children }: AppShellProps) {
   return (
