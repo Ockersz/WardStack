@@ -92,3 +92,7 @@ npm run test:full -- --only nextjs-tailwind-sqlite-rbac-single   # build + real 
 ```
 
 CI runs `test:full` for every combination on each pull request.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

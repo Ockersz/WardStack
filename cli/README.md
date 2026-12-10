@@ -2,6 +2,10 @@
 
 Scaffold a full-stack app that already has login, permission-based access control, admin pages for users and roles, and one-file branding.
 
+![One app, three UI kits: the same Service Jobs page in Tailwind, MUI and plain CSS](https://raw.githubusercontent.com/Ockersz/WardStack/main/docs/images/ui-kits.png)
+
+Requires Node 20.12 or later, and Docker only if you choose Postgres.
+
 ```bash
 npx create-wardstack my-app
 cd my-app
@@ -38,4 +42,11 @@ Add `--multi-tenant` (same as `--tenancy multi`) for organizations or branches w
 - Field-level rules: for example, only users with `jobs:edit_pricing` can change a price. The field is disabled in the form and rejected by the server.
 - Admin pages: Users and a Role-Permission Matrix. Permission changes need no redeploy.
 - `wardstack.config.ts`: change the brand name and colors in one place.
+- An append-only audit log, written by the services, readable at `/admin/audit`.
+- Light and dark mode (or follow the OS), with a Theme menu and no flash on load.
+- `npm run check:security`, run before the tests, which flags role-name checks, unchecked service methods and other rule breaks in later changes. Plus a CI workflow, Dependabot and CODEOWNERS.
 - A working "Service Jobs" module to copy from, with Owner, Supervisor and Field staff roles.
+
+The generated project is plain code with no runtime dependency on WardStack.
+
+Source, docs and screenshots: https://github.com/Ockersz/WardStack. MIT licensed.

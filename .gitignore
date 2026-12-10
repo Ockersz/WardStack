@@ -3,6 +3,7 @@ node_modules/
 .vscode/
 cli/dist/
 cli/templates/
+cli/LICENSE
 *.tgz
 *.log
 .DS_Store
