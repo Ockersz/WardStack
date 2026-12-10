@@ -12,12 +12,12 @@ import { cn } from "./cn";
 
 export function Card({ title, description, actions, children }: CardProps) {
   return (
-    <section className="rounded-ws border border-slate-200 bg-white shadow-sm">
+    <section className="rounded-ws border border-line bg-surface shadow-sm">
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-divider px-5 py-4">
           <div>
-            {title && <h2 className="text-base font-semibold text-slate-900">{title}</h2>}
-            {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+            {title && <h2 className="text-base font-semibold text-fg">{title}</h2>}
+            {description && <p className="mt-0.5 text-sm text-fg-muted">{description}</p>}
           </div>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </header>
@@ -29,22 +29,22 @@ export function Card({ title, description, actions, children }: CardProps) {
 
 export function Table({ children }: TableProps) {
   return (
-    <div className="overflow-x-auto rounded-ws border border-slate-200 bg-white shadow-sm">
-      <table className="min-w-full divide-y divide-slate-200 text-sm">{children}</table>
+    <div className="overflow-x-auto rounded-ws border border-line bg-surface shadow-sm">
+      <table className="min-w-full divide-y divide-line text-sm">{children}</table>
     </div>
   );
 }
 
 export function THead({ children }: TablePartProps) {
-  return <thead className="bg-slate-50">{children}</thead>;
+  return <thead className="bg-surface-muted">{children}</thead>;
 }
 
 export function TBody({ children }: TablePartProps) {
-  return <tbody className="divide-y divide-slate-100">{children}</tbody>;
+  return <tbody className="divide-y divide-divider">{children}</tbody>;
 }
 
 export function Tr({ children }: TablePartProps) {
-  return <tr className="hover:bg-slate-50/60">{children}</tr>;
+  return <tr className="hover:bg-surface-muted/60">{children}</tr>;
 }
 
 const align = { left: "text-left", center: "text-center", right: "text-right" } as const;
@@ -54,7 +54,7 @@ export function Th({ children, align: a = "left", colSpan }: TableCellProps) {
     <th
       scope="col"
       colSpan={colSpan}
-      className={cn("px-4 py-cell-y text-xs font-semibold uppercase tracking-wide text-slate-500", align[a])}
+      className={cn("px-4 py-cell-y text-xs font-semibold uppercase tracking-wide text-fg-muted", align[a])}
     >
       {children}
     </th>
@@ -63,18 +63,18 @@ export function Th({ children, align: a = "left", colSpan }: TableCellProps) {
 
 export function Td({ children, align: a = "left", colSpan }: TableCellProps) {
   return (
-    <td colSpan={colSpan} className={cn("px-4 py-cell-y align-middle text-slate-700", align[a])}>
+    <td colSpan={colSpan} className={cn("px-4 py-cell-y align-middle text-fg-body", align[a])}>
       {children}
     </td>
   );
 }
 
 const badgeTones: Record<Tone, string> = {
-  neutral: "bg-slate-100 text-slate-700 ring-slate-200",
-  info: "bg-sky-50 text-sky-700 ring-sky-200",
-  success: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  warning: "bg-amber-50 text-amber-800 ring-amber-200",
-  danger: "bg-red-50 text-red-700 ring-red-200",
+  neutral: "bg-tone-neutral text-tone-neutral-fg ring-tone-neutral-line",
+  info: "bg-tone-info text-tone-info-fg ring-tone-info-line",
+  success: "bg-tone-success text-tone-success-fg ring-tone-success-line",
+  warning: "bg-tone-warning text-tone-warning-fg ring-tone-warning-line",
+  danger: "bg-tone-danger text-tone-danger-fg ring-tone-danger-line",
 };
 
 export function Badge({ tone = "neutral", children }: BadgeProps) {
@@ -86,11 +86,11 @@ export function Badge({ tone = "neutral", children }: BadgeProps) {
 }
 
 const alertTones: Record<Tone, string> = {
-  neutral: "border-slate-200 bg-slate-50 text-slate-800",
-  info: "border-sky-200 bg-sky-50 text-sky-900",
-  success: "border-emerald-200 bg-emerald-50 text-emerald-900",
-  warning: "border-amber-200 bg-amber-50 text-amber-900",
-  danger: "border-red-200 bg-red-50 text-red-900",
+  neutral: "border-tone-neutral-line bg-tone-neutral text-tone-neutral-fg",
+  info: "border-tone-info-line bg-tone-info text-tone-info-fg",
+  success: "border-tone-success-line bg-tone-success text-tone-success-fg",
+  warning: "border-tone-warning-line bg-tone-warning text-tone-warning-fg",
+  danger: "border-tone-danger-line bg-tone-danger text-tone-danger-fg",
 };
 
 export function Alert({ tone = "info", title, children }: AlertProps) {
@@ -104,9 +104,9 @@ export function Alert({ tone = "info", title, children }: AlertProps) {
 
 export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <div className="rounded-ws border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <p className="text-sm font-semibold text-slate-900">{title}</p>
-      {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+    <div className="rounded-ws border border-dashed border-line-strong bg-surface px-6 py-12 text-center">
+      <p className="text-sm font-semibold text-fg">{title}</p>
+      {description && <p className="mt-1 text-sm text-fg-muted">{description}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );

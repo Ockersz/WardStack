@@ -3,9 +3,9 @@ import { cn } from "./cn";
 
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-primary text-primary-foreground hover:opacity-90",
-  secondary: "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50",
-  ghost: "text-slate-700 hover:bg-slate-100",
-  danger: "bg-red-600 text-white hover:bg-red-700",
+  secondary: "border border-line-strong bg-surface text-fg hover:bg-surface-muted",
+  ghost: "text-fg-body hover:bg-surface-hover",
+  danger: "bg-danger text-danger-foreground hover:bg-danger-hover",
 };
 
 const sizes: Record<Size, string> = {

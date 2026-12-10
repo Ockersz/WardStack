@@ -30,7 +30,7 @@ function NavLink({
 }) {
   const className = cn(
     "block rounded-ws px-3 py-2 text-sm font-medium transition",
-    active ? "bg-primary text-primary-foreground" : "text-sidebar-foreground/80 hover:bg-white/10 hover:text-sidebar-foreground",
+    active ? "bg-primary text-primary-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground",
   );
   const current = active ? ("page" as const) : undefined;
   return LinkComponent ? (
@@ -63,17 +63,17 @@ function OrganizationSwitcher({ current, options, action }: OrganizationSwitcher
           id="ws-organization"
           name="organizationId"
           defaultValue={current.id}
-          className="min-w-0 flex-1 rounded-ws border border-white/20 bg-white/10 px-2 py-1.5 text-sm text-sidebar-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          className="min-w-0 flex-1 rounded-ws border border-sidebar-foreground/20 bg-sidebar-foreground/10 px-2 py-1.5 text-sm text-sidebar-foreground focus:outline-none focus:ring-2 focus:ring-primary"
         >
           {options.map((o) => (
-            <option key={o.id} value={o.id} className="text-slate-900">
+            <option key={o.id} value={o.id} className="text-fg">
               {o.name}
             </option>
           ))}
         </select>
         <button
           type="submit"
-          className="rounded-ws bg-white/10 px-2.5 py-1.5 text-sm font-medium hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-primary"
+          className="rounded-ws bg-sidebar-foreground/10 px-2.5 py-1.5 text-sm font-medium hover:bg-sidebar-foreground/20 focus:outline-none focus:ring-2 focus:ring-primary"
         >
           Switch
         </button>
@@ -84,8 +84,8 @@ function OrganizationSwitcher({ current, options, action }: OrganizationSwitcher
 
 export function AppShell({ brand, nav, user, footer, LinkComponent, organization, children }: AppShellProps) {
   return (
-    <div className="min-h-screen md:flex">
-      <aside className="flex flex-col bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0">
+    <div className="min-h-screen md:flex md:bg-[linear-gradient(to_right,var(--ws-sidebar-bg)_var(--ws-sidebar-width),transparent_0)]">
+      <aside className="flex flex-col bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-(--ws-sidebar-width) md:shrink-0">
         <div className="flex items-center gap-3 px-5 py-5">
           <Logo brand={brand} />
           <div className="min-w-0">
@@ -102,7 +102,7 @@ export function AppShell({ brand, nav, user, footer, LinkComponent, organization
           ))}
         </nav>
         {(user || footer) && (
-          <div className="space-y-3 border-t border-white/10 px-5 py-4 text-sm">
+          <div className="space-y-3 border-t border-sidebar-foreground/10 px-5 py-4 text-sm">
             {user && (
               <div className="min-w-0">
                 <p className="truncate font-medium">{user.name}</p>
@@ -110,7 +110,7 @@ export function AppShell({ brand, nav, user, footer, LinkComponent, organization
                 {!!user.badges?.length && (
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {user.badges.map((b) => (
-                      <span key={b} className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium">
+                      <span key={b} className="rounded-full bg-sidebar-foreground/10 px-2 py-0.5 text-[11px] font-medium">
                         {b}
                       </span>
                     ))}
@@ -140,9 +140,9 @@ export function AuthLayout({ brand, title, description, footer, children }: Auth
             {brand.tagline && <p className="text-xs opacity-70">{brand.tagline}</p>}
           </div>
         </div>
-        <div className="rounded-ws bg-white p-6 shadow-xl sm:p-8">
-          <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-          {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+        <div className="rounded-ws bg-surface p-6 shadow-xl sm:p-8">
+          <h1 className="text-xl font-semibold text-fg">{title}</h1>
+          {description && <p className="mt-1 text-sm text-fg-muted">{description}</p>}
           <div className="mt-6">{children}</div>
         </div>
         {footer && <div className="mt-6">{footer}</div>}

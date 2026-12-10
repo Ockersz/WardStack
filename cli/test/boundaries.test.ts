@@ -172,6 +172,36 @@ describe("boundary: no styling outside the UI adapter", () => {
   }
 });
 
+describe("boundary: UI kits take colors from the shared palette", () => {
+  // Neutral and status colors live in core (src/wardstack/theme.ts) and reach
+  // the kits as --ws-* variables, so every kit can follow a color mode.
+  const files = walk(join(root, "ui"));
+  it("scans every UI kit", () => {
+    for (const kit of ["tailwind", "mui", "vanilla"]) assert.ok(files.some((f) => rel(f).startsWith(`ui/${kit}/`)), kit);
+  });
+
+  const TAILWIND_PALETTE =
+    /\b(?:bg|text|border|ring|divide|outline|placeholder|accent|fill|stroke|from|via|to|shadow|decoration|caret)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/;
+  it("the Tailwind palette pattern catches known violations (self-test)", () => {
+    for (const bad of ["bg-white", "text-slate-500", "hover:bg-red-50", "ring-emerald-200", "bg-white/10", "divide-slate-100"])
+      assert.ok(TAILWIND_PALETTE.test(bad), bad);
+    for (const ok of ["bg-surface", "text-fg-muted", "bg-tone-success", "bg-sidebar-foreground/10", "text-primary-foreground", "border-line-strong"])
+      assert.ok(!TAILWIND_PALETTE.test(ok), ok);
+  });
+
+  const rules: [string, RegExp, (f: string) => boolean][] = [
+    ["hardcoded hex color", /#[0-9a-fA-F]{3,8}\b/, () => true],
+    ["rgb() or hsl() color", /\b(?:rgba?|hsla?)\(/, () => true],
+    ["Tailwind palette class", TAILWIND_PALETTE, (f) => rel(f).startsWith("ui/tailwind/")],
+  ];
+  for (const [name, re, applies] of rules) {
+    it(`no ${name}`, () => {
+      const hits = files.filter(applies).flatMap((f) => findings(f, re));
+      assert.deepEqual(hits, [], `Use the --ws-* palette from src/wardstack/theme.ts:\n${hits.join("\n")}`);
+    });
+  }
+});
+
 // ---------- 3. No hardcoded role-name checks ----------
 
 function roleNames(): string[] {

@@ -3,32 +3,18 @@
  *
  * Brand tokens come from wardstack.config.ts as --ws-* variables, injected
  * on :root by <ThemeProvider>. Never hardcode brand colors here: use
- * var(--ws-primary), var(--ws-sidebar-bg), and so on. The --wsv-* variables
- * below are the neutral and status palette only (grays, red, green, ...).
+ * var(--ws-primary), var(--ws-sidebar-bg), and so on. Neutral and status
+ * colors (grays, red, green, ...) are --ws-* variables too, from the palette in
+ * src/wardstack/theme.ts: var(--ws-surface), var(--ws-text-muted), ...
+ * The --wsv-* variables below are fonts and sidebar overlays only.
  */
 
 :root {
-  --wsv-bg: #f8fafc;
-  --wsv-surface: #ffffff;
-  --wsv-surface-muted: #f8fafc;
-  --wsv-border: #e2e8f0;
-  --wsv-border-strong: #cbd5e1;
-  --wsv-divider: #f1f5f9;
-  --wsv-text: #0f172a;
-  --wsv-text-body: #334155;
-  --wsv-text-muted: #64748b;
-  --wsv-text-faint: #94a3b8;
-  --wsv-disabled-bg: #f1f5f9;
-  --wsv-danger: #dc2626;
-  --wsv-danger-hover: #b91c1c;
-  --wsv-shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
-  --wsv-shadow-lg: 0 20px 25px -5px rgb(15 23 42 / 0.2), 0 8px 10px -6px rgb(15 23 42 / 0.15);
   --wsv-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --wsv-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --wsv-sidebar-soft: color-mix(in srgb, var(--ws-sidebar-foreground) 10%, transparent);
   --wsv-sidebar-softer: color-mix(in srgb, var(--ws-sidebar-foreground) 20%, transparent);
   --wsv-sidebar-muted: color-mix(in srgb, var(--ws-sidebar-foreground) 72%, transparent);
-  color-scheme: light;
 }
 
 /* ---------- Base ---------- */
@@ -45,8 +31,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--wsv-bg);
-  color: var(--wsv-text);
+  background: var(--ws-bg);
+  color: var(--ws-text);
   font-family: var(--wsv-font);
   font-size: 1rem;
   line-height: 1.5;
@@ -107,26 +93,26 @@ textarea {
   opacity: 0.9;
 }
 .ws-button--secondary {
-  background: var(--wsv-surface);
-  border-color: var(--wsv-border-strong);
-  color: var(--wsv-text);
+  background: var(--ws-surface);
+  border-color: var(--ws-border-strong);
+  color: var(--ws-text);
 }
 .ws-button--secondary:hover {
-  background: var(--wsv-surface-muted);
+  background: var(--ws-surface-muted);
 }
 .ws-button--ghost {
   background: transparent;
-  color: var(--wsv-text-body);
+  color: var(--ws-text-body);
 }
 .ws-button--ghost:hover {
-  background: var(--wsv-divider);
+  background: var(--ws-surface-hover);
 }
 .ws-button--danger {
-  background: var(--wsv-danger);
-  color: #ffffff;
+  background: var(--ws-danger);
+  color: var(--ws-danger-foreground);
 }
 .ws-button--danger:hover {
-  background: var(--wsv-danger-hover);
+  background: var(--ws-danger-hover);
 }
 
 .ws-link {
@@ -146,10 +132,10 @@ textarea {
   width: 100%;
   height: 2.5rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--wsv-border-strong);
+  border: 1px solid var(--ws-border-strong);
   border-radius: var(--ws-radius);
-  background: var(--wsv-surface);
-  box-shadow: var(--wsv-shadow-sm);
+  background: var(--ws-surface);
+  box-shadow: var(--ws-shadow-sm);
   font-size: 0.875rem;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
@@ -162,7 +148,7 @@ textarea {
   padding-bottom: 0;
 }
 .ws-control::placeholder {
-  color: var(--wsv-text-faint);
+  color: var(--ws-text-faint);
 }
 .ws-control:focus {
   outline: none;
@@ -171,11 +157,11 @@ textarea {
 }
 .ws-control:disabled {
   cursor: not-allowed;
-  background: var(--wsv-disabled-bg);
-  color: var(--wsv-text-muted);
+  background: var(--ws-disabled-bg);
+  color: var(--ws-text-muted);
 }
 .ws-control[aria-invalid="true"] {
-  border-color: var(--wsv-danger);
+  border-color: var(--ws-danger);
 }
 
 .ws-checkbox {
@@ -194,7 +180,7 @@ textarea {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.875rem;
-  color: var(--wsv-text-body);
+  color: var(--ws-text-body);
 }
 
 .ws-field {
@@ -205,15 +191,15 @@ textarea {
 .ws-field__label {
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--wsv-text-body);
+  color: var(--ws-text-body);
 }
 .ws-field__error {
   font-size: 0.875rem;
-  color: var(--wsv-danger);
+  color: var(--ws-danger);
 }
 .ws-field__hint {
   font-size: 0.75rem;
-  color: var(--wsv-text-muted);
+  color: var(--ws-text-muted);
 }
 
 .ws-fieldset {
@@ -234,7 +220,7 @@ textarea {
   margin-bottom: 0.25rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--wsv-text);
+  color: var(--ws-text);
 }
 .ws-fieldset__legend + * {
   margin-top: 0.25rem;
@@ -242,16 +228,16 @@ textarea {
 .ws-fieldset__description {
   margin-bottom: -0.25rem;
   font-size: 0.875rem;
-  color: var(--wsv-text-muted);
+  color: var(--ws-text-muted);
 }
 
 /* ---------- Cards, tables, badges, alerts ---------- */
 
 .ws-card {
-  border: 1px solid var(--wsv-border);
+  border: 1px solid var(--ws-border);
   border-radius: var(--ws-radius);
-  background: var(--wsv-surface);
-  box-shadow: var(--wsv-shadow-sm);
+  background: var(--ws-surface);
+  box-shadow: var(--ws-shadow-sm);
 }
 .ws-card__header {
   display: flex;
@@ -260,7 +246,7 @@ textarea {
   justify-content: space-between;
   gap: 0.75rem;
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--wsv-divider);
+  border-bottom: 1px solid var(--ws-divider);
 }
 .ws-card__title {
   font-size: 1rem;
@@ -269,7 +255,7 @@ textarea {
 .ws-card__description {
   margin-top: 0.125rem;
   font-size: 0.875rem;
-  color: var(--wsv-text-muted);
+  color: var(--ws-text-muted);
 }
 .ws-card__actions {
   display: flex;
@@ -282,10 +268,10 @@ textarea {
 
 .ws-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--wsv-border);
+  border: 1px solid var(--ws-border);
   border-radius: var(--ws-radius);
-  background: var(--wsv-surface);
-  box-shadow: var(--wsv-shadow-sm);
+  background: var(--ws-surface);
+  box-shadow: var(--ws-shadow-sm);
 }
 .ws-table {
   min-width: 100%;
@@ -293,8 +279,8 @@ textarea {
   font-size: 0.875rem;
 }
 .ws-table thead {
-  background: var(--wsv-surface-muted);
-  border-bottom: 1px solid var(--wsv-border);
+  background: var(--ws-surface-muted);
+  border-bottom: 1px solid var(--ws-border);
 }
 .ws-table th {
   padding: var(--ws-table-cell-y) 1rem;
@@ -302,19 +288,19 @@ textarea {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--wsv-text-muted);
+  color: var(--ws-text-muted);
   white-space: nowrap;
 }
 .ws-table td {
   padding: var(--ws-table-cell-y) 1rem;
   vertical-align: middle;
-  color: var(--wsv-text-body);
+  color: var(--ws-text-body);
 }
 .ws-table tbody tr + tr {
-  border-top: 1px solid var(--wsv-divider);
+  border-top: 1px solid var(--ws-divider);
 }
 .ws-table tbody tr:hover {
-  background: color-mix(in srgb, var(--wsv-surface-muted) 60%, transparent);
+  background: color-mix(in srgb, var(--ws-surface-muted) 60%, transparent);
 }
 .ws-align-left {
   text-align: left;
@@ -328,29 +314,29 @@ textarea {
 
 /* Status tones: background, text and border for badges and alerts. */
 .ws-tone-neutral {
-  --wsv-tone-bg: #f1f5f9;
-  --wsv-tone-text: #334155;
-  --wsv-tone-border: #e2e8f0;
+  --wsv-tone-bg: var(--ws-neutral-bg);
+  --wsv-tone-text: var(--ws-neutral-text);
+  --wsv-tone-border: var(--ws-neutral-border);
 }
 .ws-tone-info {
-  --wsv-tone-bg: #f0f9ff;
-  --wsv-tone-text: #075985;
-  --wsv-tone-border: #bae6fd;
+  --wsv-tone-bg: var(--ws-info-bg);
+  --wsv-tone-text: var(--ws-info-text);
+  --wsv-tone-border: var(--ws-info-border);
 }
 .ws-tone-success {
-  --wsv-tone-bg: #ecfdf5;
-  --wsv-tone-text: #065f46;
-  --wsv-tone-border: #a7f3d0;
+  --wsv-tone-bg: var(--ws-success-bg);
+  --wsv-tone-text: var(--ws-success-text);
+  --wsv-tone-border: var(--ws-success-border);
 }
 .ws-tone-warning {
-  --wsv-tone-bg: #fffbeb;
-  --wsv-tone-text: #92400e;
-  --wsv-tone-border: #fde68a;
+  --wsv-tone-bg: var(--ws-warning-bg);
+  --wsv-tone-text: var(--ws-warning-text);
+  --wsv-tone-border: var(--ws-warning-border);
 }
 .ws-tone-danger {
-  --wsv-tone-bg: #fef2f2;
-  --wsv-tone-text: #991b1b;
-  --wsv-tone-border: #fecaca;
+  --wsv-tone-bg: var(--ws-danger-bg);
+  --wsv-tone-text: var(--ws-danger-text);
+  --wsv-tone-border: var(--ws-danger-border);
 }
 
 .ws-badge {
@@ -384,9 +370,9 @@ textarea {
 
 .ws-empty {
   padding: 3rem 1.5rem;
-  border: 1px dashed var(--wsv-border-strong);
+  border: 1px dashed var(--ws-border-strong);
   border-radius: var(--ws-radius);
-  background: var(--wsv-surface);
+  background: var(--ws-surface);
   text-align: center;
 }
 .ws-empty__title {
@@ -396,7 +382,7 @@ textarea {
 .ws-empty__description {
   margin-top: 0.25rem;
   font-size: 0.875rem;
-  color: var(--wsv-text-muted);
+  color: var(--ws-text-muted);
 }
 .ws-empty__action {
   display: flex;
@@ -479,7 +465,7 @@ textarea {
 .ws-page-header__description {
   margin-top: 0.25rem;
   font-size: 0.875rem;
-  color: var(--wsv-text-muted);
+  color: var(--ws-text-muted);
 }
 .ws-page-header__actions {
   display: flex;
@@ -488,13 +474,13 @@ textarea {
 }
 
 .ws-text--default {
-  color: var(--wsv-text);
+  color: var(--ws-text);
 }
 .ws-text--muted {
-  color: var(--wsv-text-muted);
+  color: var(--ws-text-muted);
 }
 .ws-text--danger {
-  color: var(--wsv-danger);
+  color: var(--ws-danger);
 }
 .ws-text--sm {
   font-size: 0.875rem;
@@ -605,8 +591,8 @@ textarea {
   font-size: 0.875rem;
 }
 .ws-org__select option {
-  background: var(--wsv-surface);
-  color: var(--wsv-text);
+  background: var(--ws-surface);
+  color: var(--ws-text);
 }
 .ws-org__button {
   padding: 0.375rem 0.625rem;
@@ -690,12 +676,15 @@ textarea {
 @media (min-width: 768px) {
   .ws-shell {
     display: flex;
+    /* Paints the sidebar color down the whole page, also past one screen height
+       (full-page screenshots), while the sticky sidebar stays one screen tall. */
+    background: linear-gradient(to right, var(--ws-sidebar-bg) var(--ws-sidebar-width), transparent 0);
   }
   .ws-sidebar {
     position: sticky;
     top: 0;
     flex-shrink: 0;
-    width: 16rem;
+    width: var(--ws-sidebar-width);
     height: 100vh;
     overflow-y: auto;
   }
@@ -732,8 +721,8 @@ textarea {
 .ws-auth__card {
   padding: 1.5rem;
   border-radius: var(--ws-radius);
-  background: var(--wsv-surface);
-  box-shadow: var(--wsv-shadow-lg);
+  background: var(--ws-surface);
+  box-shadow: var(--ws-shadow-lg);
 }
 @media (min-width: 640px) {
   .ws-auth__card {
@@ -747,7 +736,7 @@ textarea {
 .ws-auth__description {
   margin-top: 0.25rem;
   font-size: 0.875rem;
-  color: var(--wsv-text-muted);
+  color: var(--ws-text-muted);
 }
 .ws-auth__body {
   margin-top: 1.5rem;

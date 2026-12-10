@@ -60,7 +60,7 @@ export function Table({ children }: TableProps) {
 }
 
 export function THead({ children }: TablePartProps) {
-  return <TableHead sx={{ bgcolor: "grey.50" }}>{children}</TableHead>;
+  return <TableHead sx={{ bgcolor: "var(--ws-surface-muted)" }}>{children}</TableHead>;
 }
 
 export function TBody({ children }: TablePartProps) {

@@ -228,17 +228,18 @@ for (const f of files.filter(inPureCore)) {
   }
 }
 
-// 5. No styling outside the UI adapter.
+// 5. No styling outside the UI adapter. src/wardstack/theme.ts holds the shared
+// color palette that every kit reads, so its color values are expected.
 lineRule(
   "ui-styling",
-  and(inSrc, not(inUi), (f) => /\.[jt]sx?$/.test(f.path)),
+  and(inSrc, not(inUi), (f) => /\.[jt]sx?$/.test(f.path), (f) => f.path !== "src/wardstack/theme.ts"),
   [
     /\bclassName\s*=/,
     /\bstyle\s*=\s*\{/,
     /["'`]#[0-9a-fA-F]{3,8}\b/,
     /from\s*["'](@mui\/|@emotion\/|@radix-ui\/|@chakra-ui\/|@mantine\/|tailwindcss|styled-components)/,
   ],
-  "Pages use only @/ui components. Styling, class names and colors belong in src/ui/ (colors come from wardstack.config.ts).",
+  "Pages use only @/ui components. Styling, class names and colors belong in src/ui/ (colors come from wardstack.config.ts and the palette in src/wardstack/theme.ts).",
 );
 
 // 6. Raw HTML and dynamic code.

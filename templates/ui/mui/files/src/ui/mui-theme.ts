@@ -1,5 +1,5 @@
 import { createTheme } from "@mui/material/styles";
-import { wardstackConfig, type WardstackConfig } from "@/wardstack/theme";
+import { neutralPalette, wardstackConfig, type NeutralPalette, type WardstackConfig } from "@/wardstack/theme";
 
 type ThemeConfig = WardstackConfig["theme"];
 
@@ -17,14 +17,21 @@ export function sidebarColors(theme: ThemeConfig = wardstackConfig.theme) {
 }
 
 /**
- * Builds the MUI theme from wardstack.config.ts. Never hardcode brand colors:
- * everything brand-related comes from the config.
+ * Builds the MUI theme from wardstack.config.ts and the shared neutral palette.
+ * Never hardcode colors: brand values come from the config, grays and the
+ * danger color from neutralPalette.
  */
-export function createWardstackTheme(theme: ThemeConfig = wardstackConfig.theme) {
+export function createWardstackTheme(theme: ThemeConfig = wardstackConfig.theme, neutrals: NeutralPalette = neutralPalette.light) {
   return createTheme({
     palette: {
       primary: { main: theme.primary, contrastText: theme.primaryForeground },
       secondary: { main: theme.accent },
+      // Neutrals and the danger color come from the palette every kit shares
+      // (src/wardstack/theme.ts), so MUI looks like the other kits.
+      background: { default: neutrals.bg, paper: neutrals.surface },
+      text: { primary: neutrals.text, secondary: neutrals.textMuted, disabled: neutrals.textFaint },
+      divider: neutrals.border,
+      error: { main: neutrals.danger, dark: neutrals.dangerHover, contrastText: neutrals.dangerForeground },
     },
     shape: { borderRadius: radiusToPx(theme.radius) },
     typography: { button: { textTransform: "none", fontWeight: 500 } },

@@ -13,14 +13,48 @@
   --color-accent: var(--ws-accent);
   --radius-ws: var(--ws-radius);
   --spacing-cell-y: var(--ws-table-cell-y);
+
+  /*
+   * Neutral and status colors, from the palette in src/wardstack/theme.ts.
+   * Use these (bg-surface, text-fg-muted, border-line, bg-tone-success, ...),
+   * never Tailwind's own palette (slate, red, white, ...), so every color
+   * comes from one place and follows the theme.
+   */
+  --color-page: var(--ws-bg);
+  --color-surface: var(--ws-surface);
+  --color-surface-muted: var(--ws-surface-muted);
+  --color-surface-hover: var(--ws-surface-hover);
+  --color-line: var(--ws-border);
+  --color-line-strong: var(--ws-border-strong);
+  --color-divider: var(--ws-divider);
+  --color-fg: var(--ws-text);
+  --color-fg-body: var(--ws-text-body);
+  --color-fg-muted: var(--ws-text-muted);
+  --color-fg-faint: var(--ws-text-faint);
+  --color-disabled: var(--ws-disabled-bg);
+  --color-danger: var(--ws-danger);
+  --color-danger-hover: var(--ws-danger-hover);
+  --color-danger-foreground: var(--ws-danger-foreground);
+  --color-tone-neutral: var(--ws-neutral-bg);
+  --color-tone-neutral-fg: var(--ws-neutral-text);
+  --color-tone-neutral-line: var(--ws-neutral-border);
+  --color-tone-info: var(--ws-info-bg);
+  --color-tone-info-fg: var(--ws-info-text);
+  --color-tone-info-line: var(--ws-info-border);
+  --color-tone-success: var(--ws-success-bg);
+  --color-tone-success-fg: var(--ws-success-text);
+  --color-tone-success-line: var(--ws-success-border);
+  --color-tone-warning: var(--ws-warning-bg);
+  --color-tone-warning-fg: var(--ws-warning-text);
+  --color-tone-warning-line: var(--ws-warning-border);
+  --color-tone-danger: var(--ws-danger-bg);
+  --color-tone-danger-fg: var(--ws-danger-text);
+  --color-tone-danger-line: var(--ws-danger-border);
 }
 
 @layer base {
-  html {
-    color-scheme: light;
-  }
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    @apply bg-page text-fg antialiased;
   }
   :focus-visible {
     outline: 2px solid var(--ws-primary);

@@ -76,7 +76,7 @@ Each adapter folder has a `template.json` manifest and a `files/` folder.
 - `auth/rebac/with/db-postgres/`, `auth/rebac/with/db-sqlite/`: the `rebac_teams` and `rebac_tuples` tables and the `RebacStore` implementation; `auth/rebac/with/framework-*/`: the Users, Role Matrix and `/admin/teams` pages
 - `ui/tailwind/with/framework-nextjs/`: the PostCSS config
 - `ui/mui/with/framework-nextjs/`: `src/ui/cache-provider.tsx` (`AppRouterCacheProvider`, Emotion SSR). The MUI adapter itself imports no framework: its `ThemeProvider` imports `./cache-provider`, which every framework pair provides
-- `ui/vanilla` needs no pair folder and no dependency: `src/ui/styles.css` is plain CSS (`.ws-*` classes reading `var(--ws-*)`; the neutral and status palette is in `--wsv-*` variables), imported by the root layout like any other kit
+- `ui/vanilla` needs no pair folder and no dependency: `src/ui/styles.css` is plain CSS (`.ws-*` classes reading `var(--ws-*)`; `--wsv-*` holds only fonts and sidebar overlays), imported by the root layout like any other kit
 - `tenancy/multi/with/db-postgres/`, `tenancy/multi/with/db-sqlite/`: the `organizations` and `organization_members` tables, tenant helpers and the `TenancyRuntime` for each database (`tenancy/single/with/db-*` hold the no-op tenant helpers and `members`)
 - `tenancy/multi/with/framework-nextjs/`: the organization switcher, its server action and `POST /api/auth/organization`
 - `*/with/framework-tanstack/`: the same glue for TanStack Start: the RBAC, ABAC and ReBAC admin pages (Users, Role Matrix, Policy Manager, Teams), `org-switcher.ts` + `org-switch.ts`, `vite.ui.mts` from each UI kit for its Vite plugins, and `ui/mui/with/framework-tanstack/src/ui/cache-provider.tsx` (Emotion SSR)
@@ -133,6 +133,7 @@ Changing a contract means updating **every** adapter that implements it, in the 
    - Pages and framework code use only `@/ui` components.
    - No class names, inline styles or UI-library imports outside `src/ui/`.
    - Colors, radius and brand name come from `wardstack.config.ts`, via `--ws-*` CSS variables (`src/wardstack/theme.ts`).
+   - Neutral and status colors (page, surfaces, borders, text, danger, the badge/alert tones) come from `neutralPalette` in `src/wardstack/theme.ts`, emitted as `--ws-*` variables too (`--ws-surface`, `--ws-text-muted`, `--ws-success-bg`, ...). UI kits never hardcode a color: no hex, `rgb()` or Tailwind palette class (`bg-white`, `text-slate-500`) in `templates/ui/` (Tailwind uses the mapped classes `bg-surface`, `text-fg-muted`, `border-line`, `bg-tone-success`, ...; MUI builds its palette from `neutralPalette`). This is what lets every kit follow a color mode ([docs/design/dark-mode.md](docs/design/dark-mode.md)).
 7. **Sessions.**
    - The JWT (HS256, `jose`) holds only the user id (`sub`), the user's token version (`ver`) and, in multi-tenant projects, the active organization id (`org`). It lives in an `HttpOnly`, `SameSite=Strict`, `Path=/` cookie with **no `Domain`**.
   - **Production** names the cookie `__Host-ws_session` and makes it `Secure`. Development and test use `ws_session`, not `Secure`.
@@ -257,7 +258,7 @@ Design: [docs/design/rebac.md](docs/design/rebac.md).
 ## Adding a new option (e.g. a new UI kit `ui/<id>`)
 
 1. Create `templates/ui/<id>/template.json` with `"status": "beta"` and its dependencies.
-2. Implement **every** `UiKit` component in `files/src/ui/`, ending with `satisfies UiKit`, plus `files/src/ui/styles.css`. Read colors from `wardstack.config.ts` or the `--ws-*` variables (MUI: `createTheme` in `src/ui/mui-theme.ts`).
+2. Implement **every** `UiKit` component in `files/src/ui/`, ending with `satisfies UiKit`, plus `files/src/ui/styles.css`. Read every color from the `--ws-*` variables (brand from `wardstack.config.ts`, neutrals and tones from `neutralPalette`); never hardcode one (MUI: `createTheme` in `src/ui/mui-theme.ts`). The core test `theme.test.ts` fails if the kit uses a `--ws-*` name the theme does not define.
    - Keep **native form semantics**: a real `<fieldset disabled>`, a real `<select>` (MUI: `NativeSelect`), and `name`/`value`/`aria-*` on the real `<input>`, so `FormData`, disabled-fieldset submission and Playwright behave exactly like the other kits.
    - `LinkButton`, `TextLink` and `AppShell` receive `LinkComponent` (e.g. `next/link`) from **server** components. A component function cannot be passed into a `"use client"` component, so these must stay server-compatible: render `<LinkComponent>` there and put client-only styling inside it (see `ui/mui/files/src/ui/links.tsx`).
 3. Add pair folders for framework-specific glue (e.g. `with/framework-nextjs/`).
@@ -289,6 +290,7 @@ Each kind of test lives in its own place:
   - pure core files (`src/wardstack/*.ts` except `ui-contract.ts`, `services/*.ts`, and every `tenancy/*/files/src/tenancy/scope.ts`) import `react`, `next`, `drizzle-*`, a database driver (`postgres`, `@libsql/*`, ...), a UI library, or `@/ui`, `@/server` or `@/app`;
   - framework code, `auth/*/with/framework-*` or `tenancy/*/with/framework-*` contains `className=`, `style=`, a hex color, or a UI-library import;
   - a UI adapter's own `files/` imports a framework (`next`, `@mui/material-nextjs`, ...); that glue belongs in `ui/<id>/with/framework-*`;
+  - a UI kit (`templates/ui/**`) contains a hex color, an `rgb()`/`hsl()` color or (Tailwind) a palette class such as `bg-white` or `text-slate-500`;
   - any non-test template file compares against a role name (`=== "ADMIN"`, `case "STAFF":`, `.includes("MANAGER")`, `.role ===`).
   - Don't weaken these checks to make a change pass. Fix the code instead.
 - **End to end** (`tests/smoke.mjs`, `tests/browser.mjs`): run by the combo harness, which passes `--tenancy` and `--auth` (RBAC checks the Role Matrix, ABAC the Policy Manager). Ports are probed for free ones, so a local service on a default port does not break a run. `browser.mjs` fails on any console error, uncaught exception or hydration warning in the page (failed resource loads excepted: it opens 403/404 pages on purpose).

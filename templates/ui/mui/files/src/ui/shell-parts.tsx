@@ -85,7 +85,15 @@ export function OrganizationSwitcher({ current, options, action }: OrganizationS
 /** Sidebar + main column. The sidebar content is assembled by AppShell (./shell.tsx). */
 export function ShellFrame({ sidebar: content, children }: { sidebar: ReactNode; children: ReactNode }) {
   return (
-    <Box sx={{ minHeight: "100vh", display: { md: "flex" } }}>
+    <Box
+      sx={{
+        minHeight: "100vh",
+        display: { md: "flex" },
+        // Paints the sidebar color down the whole page, also past one screen height
+        // (full-page screenshots), while the sticky sidebar stays one screen tall.
+        background: { md: `linear-gradient(to right, ${sidebar.bg} var(--ws-sidebar-width), transparent 0)` },
+      }}
+    >
       <Box
         component="aside"
         sx={{
@@ -93,7 +101,7 @@ export function ShellFrame({ sidebar: content, children }: { sidebar: ReactNode;
           flexDirection: "column",
           bgcolor: sidebar.bg,
           color: sidebar.fg,
-          width: { md: 256 },
+          width: { md: "var(--ws-sidebar-width)" },
           flexShrink: { md: 0 },
           position: { md: "sticky" },
           top: { md: 0 },
