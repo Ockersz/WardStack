@@ -89,7 +89,7 @@ Core and every page depend only on these interfaces and module paths. Swapping a
 | Module path | Provided by | Contract |
 |---|---|---|
 | `@/server/db` | db adapter | `store: DataStore` (including the append-only `audit` section), `getDbEnv()`, `closeDb()` (see `src/wardstack/contracts.ts`) |
-| `@/server/authz` | auth adapter | `authz: AuthModel`, `authzNavItems` |
+| `@/server/authz` | auth adapter | `authz: AuthModel` (including the record-visibility rule `canView` + `visibilityFilter`), `authzNavItems` |
 | `@/ui` | ui adapter | every component in `UiKit` (`src/wardstack/ui-contract.ts`), proven by `export const uiKit = {...} satisfies UiKit` |
 | `@/ui/styles.css` | ui adapter | global styles, imported once by the root layout |
 | `@/server/guard` | framework adapter | `getActor`, `requireUser`, `requirePermission`, `currentActor`, `startSession(actor)`, `endSession` |
@@ -103,6 +103,7 @@ Two more fixed points:
 
 - The auth model defines the **storage contract** it needs (RBAC: `RbacStore`, ABAC: `AbacStore`, both in `src/server/authz/store-contract.ts`). Each DB adapter implements it in a pair folder.
 - `src/wardstack/testing/memory-store.ts` is the smallest reference implementation of `DataStore`, `AuthModel` and `TenancyRuntime`, in both tenancy modes. A new DB adapter must behave the same way.
+- **Permissions say what, visibility says which records.** A service checks the permission (`assertCan`) first, then asks the auth model whether the actor can see the record (`authz.canView`, a 404 if not) or which records a list may return (`authz.visibilityFilter`). RBAC and ABAC use `assigneeVisibility` (`src/wardstack/visibility.ts`): `jobs:view_all` sees every job, everyone else sees jobs assigned to them. Visibility never grants an action. `store.jobs.list(scope, visibility)` requires the filter: `{ all: true }`, or the jobs matching ANY criterion (`assigneeId`, `ids`); a filter with no criteria returns nothing.
 - **Every tenant-owned store method takes a `TenantScope`** (`members`, `jobs`, role grants, user roles). In single-tenant projects the scope is an empty object; in multi-tenant projects it is `{ organizationId }`. Core services pass `actor.scope` and are identical in both modes.
 
 Changing a contract means updating **every** adapter that implements it, in the same change.

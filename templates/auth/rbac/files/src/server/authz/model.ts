@@ -1,5 +1,6 @@
 import { diffChanges } from "@/wardstack/audit";
 import type { AuthModel } from "@/wardstack/contracts";
+import { assigneeVisibility } from "@/wardstack/visibility";
 import { ForbiddenError, ValidationError } from "@/wardstack/errors";
 import {
   allPermissionSlugs,
@@ -22,6 +23,7 @@ export function createRbacModel(store: RbacStore): AuthModel {
 
   return {
     id: "rbac",
+    ...assigneeVisibility,
 
     async getCapabilities(scope, userId) {
       const roles = await store.getUserRoleNames(scope, userId);

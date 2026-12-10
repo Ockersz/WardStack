@@ -1,8 +1,8 @@
-import type { DataStore, JobRecord } from "../contracts";
+import type { AuthModel, DataStore, JobRecord } from "../contracts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { jobFieldPermissions, parseCreateJob, parseUpdateJob } from "../jobs";
 import { diffChanges } from "../audit";
-import { assertCan, assertFieldPermissions, can, type Actor } from "../permissions";
+import { assertCan, assertFieldPermissions, type Actor } from "../permissions";
 import { auditBy } from "./audit";
 
 /** The only job fields the audit log may contain (allow-list). */
@@ -21,8 +21,12 @@ const JOB_AUDIT_FIELDS = [
  * The security boundary for jobs. Every method checks permissions before it
  * touches data, and every store call carries `actor.scope`, so jobs of another
  * organization are invisible (404), never forbidden (403).
+ *
+ * Permissions say what the actor may do; the auth model's visibility rule
+ * (`canView`, `visibilityFilter`) says on which jobs. A job the actor cannot
+ * see is a 404, exactly like a job that does not exist.
  */
-export function createJobsService(store: DataStore) {
+export function createJobsService(store: DataStore, authz: Pick<AuthModel, "canView" | "visibilityFilter">) {
   /** The assignee must be an active member of the SAME scope. */
   async function assertAssignable(actor: Actor, assigneeId: string | null | undefined) {
     if (!assigneeId) return;
@@ -38,12 +42,10 @@ export function createJobsService(store: DataStore) {
   }
 
   const service = {
-    /** Users without jobs:view_all only see jobs assigned to them. */
+    /** Only the jobs the auth model lets this actor see. */
     async list(actor: Actor): Promise<JobRecord[]> {
       assertCan(actor, "jobs:view");
-      return can(actor, "jobs:view_all")
-        ? store.jobs.list(actor.scope)
-        : store.jobs.list(actor.scope, { assigneeId: actor.userId });
+      return store.jobs.list(actor.scope, await authz.visibilityFilter(actor.scope, actor, "job"));
     },
 
     /** Not-visible and not-found look the same, so job ids cannot be probed. */
@@ -51,7 +53,8 @@ export function createJobsService(store: DataStore) {
       assertCan(actor, "jobs:view");
       const job = await store.jobs.findById(actor.scope, id);
       if (!job) throw new NotFoundError("Job not found.");
-      if (!can(actor, "jobs:view_all") && job.assigneeId !== actor.userId) throw new NotFoundError("Job not found.");
+      const ref = { type: "job" as const, id: job.id, assigneeId: job.assigneeId, createdById: job.createdById };
+      if (!(await authz.canView(actor.scope, actor, ref))) throw new NotFoundError("Job not found.");
       return job;
     },
 

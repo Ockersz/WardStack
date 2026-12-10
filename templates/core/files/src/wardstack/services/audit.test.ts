@@ -21,7 +21,7 @@ async function setup() {
     ...w,
     ids,
     audit: createAuditService(w.store),
-    jobs: createJobsService(w.store),
+    jobs: createJobsService(w.store, w.authz),
     users: createUsersService(w.store, w.authz, w.tenancy),
     admin: await w.actor(ids.admin),
     manager: await w.actor(ids.manager),

@@ -13,7 +13,7 @@ import { assertScope, scopeFor, type TenantScope } from "./scope";
 
 async function setup() {
   const w = createTestWorld();
-  const jobs = createJobsService(w.store);
+  const jobs = createJobsService(w.store, w.authz);
   const users = createUsersService(w.store, w.authz, w.tenancy);
   const ids = {
     alice: await w.user("alice@a.dev", { north: "ADMIN" }),
@@ -217,7 +217,7 @@ describe("multi-tenant isolation", () => {
 
     it("stores refuse to run unscoped queries", async () => {
       for (const s of bad) {
-        await expect(t.store.jobs.list(s)).rejects.toBeInstanceOf(TenantScopeError);
+        await expect(t.store.jobs.list(s, { all: true })).rejects.toBeInstanceOf(TenantScopeError);
         await expect(t.store.jobs.findById(s, t.jobS.id)).rejects.toBeInstanceOf(TenantScopeError);
         await expect(t.store.members.list(s)).rejects.toBeInstanceOf(TenantScopeError);
         await expect(t.authz.getCapabilities(s, t.ids.alice)).rejects.toBeInstanceOf(TenantScopeError);

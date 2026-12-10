@@ -140,8 +140,12 @@ export interface DataStore {
     setActive(scope: TenantScope, userId: string, active: boolean): Promise<void>;
   };
   jobs: {
-    /** Newest first. */
-    list(scope: TenantScope, filter?: { assigneeId?: string }): Promise<JobRecord[]>;
+    /**
+     * Newest first. Only the jobs `visibility` allows: `{ all: true }`, or the jobs
+     * matching ANY given criterion (assignee or id). A filter with no criteria
+     * returns nothing (fail closed). Malformed ids are ignored.
+     */
+    list(scope: TenantScope, visibility: VisibilityFilter): Promise<JobRecord[]>;
     /** null when missing OR owned by another tenant. */
     findById(scope: TenantScope, id: string): Promise<JobRecord | null>;
     create(scope: TenantScope, input: NewJob): Promise<JobRecord>;
@@ -165,6 +169,23 @@ export interface RoleSummary {
   locked: boolean;
 }
 
+/** The facts about a record that an auth model may use to decide visibility. Passed in, so models never read the DataStore. */
+export interface ResourceRef {
+  type: "job";
+  id: string;
+  assigneeId: string | null;
+  createdById: string;
+}
+
+/** Which records of one type a list may return: all of them, or those matching ANY criterion. */
+export type VisibilityFilter = { all: true } | { assigneeId?: string; ids?: string[] };
+
+/** What an auth model needs to know about the actor for record checks. */
+export interface VisibilityActor {
+  userId: string;
+  capabilities: ReadonlySet<PermissionSlug>;
+}
+
 export interface SyncReport {
   permissionsUpserted: number;
   permissionsRemoved: string[];
@@ -172,7 +193,7 @@ export interface SyncReport {
 }
 
 /**
- * Every auth model (RBAC now; ABAC and ReBAC later) implements this, so `<Can>`,
+ * Every auth model (RBAC, ABAC, ReBAC) implements this, so `<Can>`,
  * `requirePermission` and the services never change when the model is swapped.
  * Role assignments and grants are per scope (per organization in multi-tenant).
  */
@@ -187,6 +208,14 @@ export interface AuthModel {
   listRoles(): Promise<RoleSummary[]>;
   getUserRoles(scope: TenantScope, userId: string): Promise<string[]>;
   setUserRoles(scope: TenantScope, userId: string, roleNames: string[]): Promise<void>;
+  /**
+   * Record visibility. Called by the services AFTER the permission check: a
+   * permission says what the actor may do, visibility says on which records.
+   * A record the actor cannot see is a 404, never a 403.
+   */
+  canView(scope: TenantScope, actor: VisibilityActor, ref: ResourceRef): Promise<boolean>;
+  /** The filter for list queries of one resource type (the same rule as canView). */
+  visibilityFilter(scope: TenantScope, actor: VisibilityActor, type: ResourceRef["type"]): Promise<VisibilityFilter>;
 }
 
 // ---------- Tenancy adapter contract ----------

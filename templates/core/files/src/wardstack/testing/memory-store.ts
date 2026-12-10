@@ -2,6 +2,7 @@ import { organizationIdOf, scopeFor, scopeKey, TENANCY, type TenantScope } from 
 import type { AuditEntry, AuthModel, DataStore, JobRecord, OrganizationSummary, TenancyRuntime, UserRecord, UserWithSecret } from "../contracts";
 import { allPermissionSlugs, defaultRoles, isPermissionSlug, superRoleNames, type Actor, type PermissionSlug, type RoleDefinition } from "../permissions";
 import { createAuthService } from "../services/auth";
+import { assigneeVisibility } from "../visibility";
 
 /**
  * In-memory DataStore, AuthModel and TenancyRuntime for unit tests. They are
@@ -71,10 +72,15 @@ export function createMemoryStore() {
       },
     },
     jobs: {
-      async list(scope, filter) {
+      async list(scope, visibility) {
         const key = scopeKey(scope);
+        // Same rule as the SQL stores: all, or ANY criterion; no criteria = nothing.
+        const visible = (j: JobRecord) =>
+          "all" in visibility ||
+          (visibility.assigneeId !== undefined && j.assigneeId === visibility.assigneeId) ||
+          (visibility.ids?.includes(j.id) ?? false);
         return jobs
-          .filter((j) => j._scope === key && (!filter?.assigneeId || j.assigneeId === filter.assigneeId))
+          .filter((j) => j._scope === key && visible(j))
           .reverse()
           .map(strip);
       },
@@ -137,6 +143,7 @@ export function createMemoryAuthz(): AuthModel {
   const k = (scope: TenantScope, userId: string) => `${scopeKey(scope)}|${userId}`;
   return {
     id: "rbac",
+    ...assigneeVisibility,
     async getCapabilities(scope, userId) {
       const names = userRoles.get(k(scope, userId)) ?? [];
       if (names.some((n) => superRoleNames.includes(n))) return [...allPermissionSlugs];

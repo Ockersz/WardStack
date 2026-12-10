@@ -20,6 +20,6 @@ const g = globalThis as unknown as { __wardstackLoginLimiter?: ReturnType<typeof
 export const loginLimiter = (g.__wardstackLoginLimiter ??= createMemoryRateLimiter(LOGIN_RATE_LIMIT));
 
 export const authService = createAuthService(store, authz, tenancy, { loginLimiter });
-export const jobsService = createJobsService(store);
+export const jobsService = createJobsService(store, authz);
 export const usersService = createUsersService(store, authz, tenancy);
 export const auditService = createAuditService(store);

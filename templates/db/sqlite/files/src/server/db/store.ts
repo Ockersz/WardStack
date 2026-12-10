@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { DataStore } from "@/wardstack/contracts";
 import { getDb } from "./client";
@@ -53,17 +53,20 @@ export const store: DataStore = {
   },
   members,
   jobs: {
-    async list(scope, filter) {
+    async list(scope, visibility) {
       const scoped = tenantWhere(jobs, scope);
-      if (filter?.assigneeId !== undefined) {
-        if (!isUuid(filter.assigneeId)) return [];
-        return getDb()
-          .select()
-          .from(jobs)
-          .where(and(scoped, eq(jobs.assigneeId, filter.assigneeId)))
-          .orderBy(...newestFirst(jobs.createdAt));
-      }
-      return getDb().select().from(jobs).where(scoped).orderBy(...newestFirst(jobs.createdAt));
+      if ("all" in visibility) return getDb().select().from(jobs).where(scoped).orderBy(...newestFirst(jobs.createdAt));
+      // ANY of the criteria; malformed ids are dropped; no criteria = nothing (fail closed).
+      const criteria = [];
+      if (visibility.assigneeId !== undefined && isUuid(visibility.assigneeId)) criteria.push(eq(jobs.assigneeId, visibility.assigneeId));
+      const ids = (visibility.ids ?? []).filter(isUuid);
+      if (ids.length > 0) criteria.push(inArray(jobs.id, ids));
+      if (criteria.length === 0) return [];
+      return getDb()
+        .select()
+        .from(jobs)
+        .where(and(scoped, or(...criteria)))
+        .orderBy(...newestFirst(jobs.createdAt));
     },
     async findById(scope, id) {
       const scoped = tenantWhere(jobs, scope);

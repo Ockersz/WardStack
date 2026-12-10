@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { createTestWorld } from "../testing/memory-store";
+import type { AuthModel } from "../contracts";
 import { createJobsService } from "./jobs";
 
 async function setup() {
   const w = createTestWorld();
-  const jobs = createJobsService(w.store);
+  const jobs = createJobsService(w.store, w.authz);
   const ids = {
     admin: await w.user("admin@t.dev", { "org-a": "ADMIN" }),
     manager: await w.user("manager@t.dev", { "org-a": "MANAGER" }),
@@ -88,5 +89,49 @@ describe("jobs service", () => {
   it("treats deactivated users as logged out", async () => {
     await t.store.users.update(t.staff.userId, { isActive: false });
     expect(await t.auth.buildActor(t.staff.userId, t.staff.organizationId)).toBeNull();
+  });
+
+  describe("visibility comes from the auth model", () => {
+    /** A relationship-style rule: staff also see the jobs listed for them, besides their own. */
+    function sharedWith(shared: Record<string, string[]>): Pick<AuthModel, "canView" | "visibilityFilter"> {
+      return {
+        async canView(_scope, actor, ref) {
+          return ref.assigneeId === actor.userId || (shared[actor.userId] ?? []).includes(ref.id);
+        },
+        async visibilityFilter(_scope, actor) {
+          return { assigneeId: actor.userId, ids: shared[actor.userId] ?? [] };
+        },
+      };
+    }
+
+    it("lists and opens a job the model shares, and still hides the rest", async () => {
+      const shared = await t.jobs.create(t.manager, { ...base, title: "Shared", assigneeId: t.otherStaff.userId });
+      const hidden = await t.jobs.create(t.manager, { ...base, title: "Hidden", assigneeId: t.otherStaff.userId });
+      const own = await t.jobs.create(t.manager, { ...base, title: "Own", assigneeId: t.staff.userId });
+      const jobs = createJobsService(t.store, sharedWith({ [t.staff.userId]: [shared.id] }));
+      expect((await jobs.list(t.staff)).map((j) => j.title).sort()).toEqual(["Own", "Shared"]);
+      expect((await jobs.get(t.staff, shared.id)).id).toBe(shared.id);
+      expect((await jobs.get(t.staff, own.id)).id).toBe(own.id);
+      await expect(jobs.get(t.staff, hidden.id)).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("still needs the permission: visibility never grants an action", async () => {
+      const shared = await t.jobs.create(t.manager, { ...base, assigneeId: t.otherStaff.userId });
+      const jobs = createJobsService(t.store, sharedWith({ [t.staff.userId]: [shared.id] }));
+      await expect(jobs.update(t.staff, shared.id, { title: "Changed" })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(jobs.approve(t.staff, shared.id)).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("store filter: any criterion matches, none matches nothing (fail closed)", async () => {
+      const a = await t.jobs.create(t.manager, { ...base, title: "A", assigneeId: t.staff.userId });
+      const b = await t.jobs.create(t.manager, { ...base, title: "B", assigneeId: t.otherStaff.userId });
+      await t.jobs.create(t.manager, { ...base, title: "C" });
+      const titles = async (v: Parameters<typeof t.store.jobs.list>[1]) => (await t.store.jobs.list(t.staff.scope, v)).map((j) => j.title).sort();
+      expect(await titles({ all: true })).toEqual(["A", "B", "C"]);
+      expect(await titles({ assigneeId: t.staff.userId, ids: [b.id] })).toEqual(["A", "B"]);
+      expect(await titles({ ids: [a.id] })).toEqual(["A"]);
+      expect(await titles({})).toEqual([]);
+      expect(await titles({ ids: [] })).toEqual([]);
+    });
   });
 });

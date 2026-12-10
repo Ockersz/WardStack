@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { diffChanges } from "@/wardstack/audit";
 import type { AuthModel, DataStore } from "@/wardstack/contracts";
+import { assigneeVisibility } from "@/wardstack/visibility";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/wardstack/errors";
 import {
   allPermissionSlugs,
@@ -101,6 +102,7 @@ export function createAbacModel(store: AbacStore, options: AbacModelOptions = {}
 
   return {
     id: "abac",
+    ...assigneeVisibility,
 
     async getCapabilities(scope, userId) {
       const subject = await store.getSubject(scope, userId);
