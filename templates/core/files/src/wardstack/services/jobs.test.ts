@@ -99,7 +99,7 @@ describe("jobs service", () => {
           return ref.assigneeId === actor.userId || (shared[actor.userId] ?? []).includes(ref.id);
         },
         async visibilityFilter(_scope, actor) {
-          return { assigneeId: actor.userId, ids: shared[actor.userId] ?? [] };
+          return { assigneeIds: [actor.userId], ids: shared[actor.userId] ?? [] };
         },
       };
     }
@@ -128,7 +128,9 @@ describe("jobs service", () => {
       await t.jobs.create(t.manager, { ...base, title: "C" });
       const titles = async (v: Parameters<typeof t.store.jobs.list>[1]) => (await t.store.jobs.list(t.staff.scope, v)).map((j) => j.title).sort();
       expect(await titles({ all: true })).toEqual(["A", "B", "C"]);
-      expect(await titles({ assigneeId: t.staff.userId, ids: [b.id] })).toEqual(["A", "B"]);
+      expect(await titles({ assigneeIds: [t.staff.userId], ids: [b.id] })).toEqual(["A", "B"]);
+      expect(await titles({ assigneeIds: [t.staff.userId, t.otherStaff.userId] })).toEqual(["A", "B"]);
+      expect(await titles({ assigneeIds: [] })).toEqual([]);
       expect(await titles({ ids: [a.id] })).toEqual(["A"]);
       expect(await titles({})).toEqual([]);
       expect(await titles({ ids: [] })).toEqual([]);

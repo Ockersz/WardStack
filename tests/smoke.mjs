@@ -1,5 +1,5 @@
 // End-to-end smoke test against a running generated app (seeded with demo data).
-// Usage: node tests/smoke.mjs http://localhost:3100 [--expect-color #0f766e] [--dev] [--tenancy single|multi] [--auth rbac|abac]
+// Usage: node tests/smoke.mjs http://localhost:3100 [--expect-color #0f766e] [--dev] [--tenancy single|multi] [--auth rbac|abac|rebac]
 //
 // Checks the security boundary through the JSON API (same services as the UI),
 // role-specific rendering of pages, cookie flags and theming.
@@ -12,8 +12,8 @@ const tenancyArg = process.argv.indexOf("--tenancy");
 const tenancy = tenancyArg > 0 ? process.argv[tenancyArg + 1] : "single";
 const authArg = process.argv.indexOf("--auth");
 const auth = authArg > 0 ? process.argv[authArg + 1] : "rbac";
-/** The auth model's admin page for roles:manage: the Role Matrix (RBAC) or the Policy Manager (ABAC). */
-const ACCESS_PAGE = auth === "abac" ? "/admin/policies" : "/admin/roles";
+/** The auth model's admin page for roles:manage: the Role Matrix (RBAC), the Policy Manager (ABAC) or Teams (ReBAC). */
+const ACCESS_PAGE = { abac: "/admin/policies", rebac: "/admin/teams" }[auth] ?? "/admin/roles";
 const PASSWORD = "demo1234";
 // Must match sessionCookieName() in src/wardstack/session.ts.
 const COOKIE = devMode ? "ws_session" : "__Host-ws_session";
@@ -200,6 +200,25 @@ async function main() {
   const otherJob = supJobs.body.jobs.find((j) => j.assigneeId && j.assigneeId !== staffId);
   const otherGet = await request(`/api/jobs/${otherJob.id}`, { cookie: staff.cookie });
   check("staff GET of someone else's job -> 404", otherGet.status === 404, String(otherGet.status));
+  // Relationships: in the demo, staff2 leads the team "Field crew" and staff is a member (ReBAC only).
+  const staff2Id = (await request("/api/auth/me", { cookie: staff2.cookie })).body?.user?.id;
+  const staff2Jobs = (await request("/api/jobs", { cookie: staff2.cookie })).body?.jobs ?? [];
+  const staffsJob = staffJobs.body.jobs[0];
+  if (auth === "rebac") {
+    check(
+      "team lead (staff2) sees the member's jobs and their own, nobody else's",
+      staffJobs.body.jobs.every((j) => staff2Jobs.some((k) => k.id === j.id)) && staff2Jobs.every((j) => j.assigneeId === staffId || j.assigneeId === staff2Id),
+      `${staff2Jobs.length} jobs`,
+    );
+    check("team lead GET of a member's job -> 200", (await request(`/api/jobs/${staffsJob.id}`, { cookie: staff2.cookie })).status === 200);
+    const leadEdit = await request(`/api/jobs/${staffsJob.id}`, { method: "PATCH", cookie: staff2.cookie, json: { title: "lead edit" } });
+    check("seeing a job grants no action: team lead PATCH -> 403", leadEdit.status === 403, String(leadEdit.status));
+    const leadsJob = staff2Jobs.find((j) => j.assigneeId === staff2Id);
+    check("a member does not see the lead's job (404)", !!leadsJob && (await request(`/api/jobs/${leadsJob.id}`, { cookie: staff.cookie })).status === 404);
+  } else {
+    check("staff2 sees only jobs assigned to them", staff2Jobs.every((j) => j.assigneeId === staff2Id));
+    check("staff2 GET of staff's job -> 404", (await request(`/api/jobs/${staffsJob.id}`, { cookie: staff2.cookie })).status === 404);
+  }
   const junk = await request("/api/jobs/not-a-uuid", { cookie: admin.cookie });
   check("malformed job id -> 404 (not 500)", junk.status === 404, String(junk.status));
 
@@ -261,6 +280,10 @@ async function main() {
     check("the super-role policy is locked", adminRoles.text.includes("Locked") && !adminRoles.text.includes("Delete Role: ADMIN"));
     const otherModel = await request("/admin/roles", { cookie: admin.cookie });
     check("ABAC has no role matrix (404)", otherModel.status === 404, String(otherModel.status));
+  } else if (auth === "rebac") {
+    check("admin teams page lists the demo team and its lead", adminRoles.status === 200 && adminRoles.text.includes("Field crew") && adminRoles.text.includes("Theo Tech"));
+    const [roles, policies] = await Promise.all([request("/admin/roles", { cookie: admin.cookie }), request("/admin/policies", { cookie: admin.cookie })]);
+    check("ReBAC has no role matrix or policy manager (404)", roles.status === 404 && policies.status === 404, `${roles.status}/${policies.status}`);
   } else {
     check("admin role matrix renders", adminRoles.status === 200 && adminRoles.text.includes("jobs:edit_pricing") && adminRoles.text.includes("ADMIN (all)"));
   }

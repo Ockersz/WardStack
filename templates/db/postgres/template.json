@@ -6,7 +6,7 @@
   "status": "stable",
   "order": 0,
   "compatibleWith": {
-    "auth": ["rbac", "abac"]
+    "auth": ["rbac", "abac", "rebac"]
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

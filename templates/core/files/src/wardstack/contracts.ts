@@ -142,7 +142,7 @@ export interface DataStore {
   jobs: {
     /**
      * Newest first. Only the jobs `visibility` allows: `{ all: true }`, or the jobs
-     * matching ANY given criterion (assignee or id). A filter with no criteria
+     * matching ANY given criterion (an assignee or an id). A filter with no criteria
      * returns nothing (fail closed). Malformed ids are ignored.
      */
     list(scope: TenantScope, visibility: VisibilityFilter): Promise<JobRecord[]>;
@@ -178,7 +178,7 @@ export interface ResourceRef {
 }
 
 /** Which records of one type a list may return: all of them, or those matching ANY criterion. */
-export type VisibilityFilter = { all: true } | { assigneeId?: string; ids?: string[] };
+export type VisibilityFilter = { all: true } | { assigneeIds?: string[]; ids?: string[] };
 
 /** What an auth model needs to know about the actor for record checks. */
 export interface VisibilityActor {
@@ -216,6 +216,12 @@ export interface AuthModel {
   canView(scope: TenantScope, actor: VisibilityActor, ref: ResourceRef): Promise<boolean>;
   /** The filter for list queries of one resource type (the same rule as canView). */
   visibilityFilter(scope: TenantScope, actor: VisibilityActor, type: ResourceRef["type"]): Promise<VisibilityFilter>;
+  /**
+   * Optional demo data this model adds to a seeded scope (development only, from
+   * `db:seed` with SEED_DEMO=true). Idempotent. `members` maps the demo emails
+   * that belong to this scope to user ids. Returns log lines.
+   */
+  seedDemo?(scope: TenantScope, members: Record<string, string>): Promise<string[]>;
 }
 
 // ---------- Tenancy adapter contract ----------

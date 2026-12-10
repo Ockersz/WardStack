@@ -18,10 +18,11 @@ export const AUDIT_ACTIONS = [
   "user:create",
   "user:update",
   "roles:update",
+  "team:update",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export const AUDIT_RESOURCE_TYPES = ["session", "job", "user", "role"] as const;
+export const AUDIT_RESOURCE_TYPES = ["session", "job", "user", "role", "team"] as const;
 export type AuditResourceType = (typeof AUDIT_RESOURCE_TYPES)[number];
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
@@ -35,6 +36,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "user:create": "User added",
   "user:update": "User updated",
   "roles:update": "Role permissions changed",
+  "team:update": "Team changed",
 };
 
 export const AUDIT_RESOURCE_LABELS: Record<AuditResourceType, string> = {
@@ -42,6 +44,7 @@ export const AUDIT_RESOURCE_LABELS: Record<AuditResourceType, string> = {
   job: "Job",
   user: "User",
   role: "Role",
+  team: "Team",
 };
 
 /** Rows returned when no limit is given, and the most ever returned. */

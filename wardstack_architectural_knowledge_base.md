@@ -54,7 +54,7 @@ WardStack is a **CLI scaffolder that assembles adapters**. It is not an npm runt
 | `framework` | `nextjs` (App Router, full-stack), `tanstack` (TanStack Start: Vite, file routes, server functions) | `turborepo` (React + NestJS/Fastify), `hono` |
 | `ui` | `tailwind` (shadcn-style components), `mui` (Material UI), `vanilla` (plain CSS, zero dependencies) | |
 | `db` | `postgres` (Drizzle ORM, default), `sqlite` (Drizzle ORM + libSQL, no Docker; Turso-ready) | `mysql`, `mongodb` |
-| `auth` | `rbac` (roles + permission matrix), `abac` (attribute policies, own rule evaluator) | `rebac` (OpenFGA / closure tables) |
+| `auth` | `rbac` (roles + permission matrix), `abac` (attribute policies, own rule evaluator); beta: `rebac` (relationship tuples: teams and job sharing) | |
 | `tenancy` | `single` (default), `multi` (organizations / branches) | |
 
 Building one adapter per option keeps the work additive. 3 frameworks × 3 UI kits × 4 databases × 3 auth models × 2 tenancy modes is 216 combinations, but only about 15 adapters, because every adapter meets the others through fixed contracts.
@@ -224,10 +224,11 @@ All authorization templates will expose the exact same `<Can />` React interface
    * Evaluates **User Attributes** (`roles`, `department`, `clearanceLevel`, custom `attributes.*`) and **Environment Context** (UTC hour and weekday). Policies and attributes are stored per tenant.
    * Includes a Policy Manager (`/admin/policies`: create, activate/deactivate, delete; locked admin policies) and attribute editing on the Users page. Policy changes are audited.
    * Not yet: **Resource Attributes** (`status === 'DRAFT'`, `ownerId === user.id`) and IP/location context; these need per-record checks in the services.
-2. **ReBAC Overlay (`--auth=rebac`):**
-   * Powered by **OpenFGA** (pre-configured in `docker-compose.yml`) or PostgreSQL recursive closure tables.
-   * Models hierarchical graph relationships (e.g., `user:alex` is `editor` of `team:alpha` -> inherits `viewer` on `folder:q4` -> inherits `viewer` on `document:budget`).
-   * Includes a Resource Sharing / Relationship Manager UI.
+2. **ReBAC Overlay (`--auth rebac`, beta; design in `docs/design/rebac.md`):**
+   * Relationship tuples in the project's own database (`rebac_tuples`, `rebac_teams`), evaluated by a small dependency-free evaluator. No OpenFGA server to run.
+   * Roles give permissions (from `permissions.config.ts`); relationships decide **which records**: a job is visible to its assignee, the lead of the assignee's team, and everyone on a team it is shared with. Services ask the model through `AuthModel.canView` / `visibilityFilter`, so RBAC and ABAC use the same path.
+   * Includes a Teams manager (`/admin/teams`: leads, members, shared jobs). Team changes are audited.
+   * Not yet (version 2): per-record actions (e.g. "editor of this job" without `jobs:edit`), nested teams, sharing from the job page.
 
 ### Phase 4: Multi-Stack Expansion (Beyond Next.js)
 1. **Turborepo Enterprise Stack (`--stack=turborepo`):**

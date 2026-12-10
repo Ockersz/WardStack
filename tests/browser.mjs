@@ -1,5 +1,5 @@
 // Browser test: drives the real forms (server actions) in a seeded app running in DEVELOPMENT mode.
-// Usage: node tests/browser.mjs http://localhost:3300 [--tenancy single|multi] [--auth rbac|abac]
+// Usage: node tests/browser.mjs http://localhost:3300 [--tenancy single|multi] [--auth rbac|abac|rebac]
 // Uses an installed Edge or Chrome via playwright-core (no browser download).
 import { chromium, request } from "playwright-core";
 
@@ -8,8 +8,8 @@ const tenancyArg = process.argv.indexOf("--tenancy");
 const tenancy = tenancyArg > 0 ? process.argv[tenancyArg + 1] : "single";
 const authArg = process.argv.indexOf("--auth");
 const auth = authArg > 0 ? process.argv[authArg + 1] : "rbac";
-const ACCESS_PAGE = auth === "abac" ? "/admin/policies" : "/admin/roles";
-const ACCESS_LINK = auth === "abac" ? "Policies" : "Roles & permissions";
+const ACCESS_PAGE = { abac: "/admin/policies", rebac: "/admin/teams" }[auth] ?? "/admin/roles";
+const ACCESS_LINK = { abac: "Policies", rebac: "Teams" }[auth] ?? "Roles & permissions";
 let passes = 0;
 let failures = 0;
 function check(name, ok, detail = "") {
@@ -130,6 +130,52 @@ async function abacChecks(email, userName) {
   await page.goto(`${base}/admin/users`);
 }
 
+/** ReBAC: a team, its people and a shared job, checked from the new user's side (Owner is logged in). */
+async function rebacChecks(email, userName, jobUrl, stamp) {
+  const teamName = `Browser team ${stamp}`;
+  const jobTitle = "Browser test job (edited)";
+  const jobId = jobUrl.split("/").pop();
+  await page.getByRole("link", { name: "Teams" }).click();
+  await page.waitForURL("**/admin/teams");
+  check("demo team is listed", await page.getByRole("link", { name: "Field crew" }).isVisible());
+  await page.getByLabel("Team name").fill(teamName);
+  await page.getByRole("button", { name: "Create team" }).click();
+  await page.getByText(`Team "${teamName}" created.`).waitFor();
+  await page.getByRole("link", { name: teamName }).click();
+  await page.waitForURL(/\/admin\/teams\/[0-9a-f-]{36}$/);
+  check("own row in a team is read-only", await page.getByLabel("Olivia Owner is a member", { exact: true }).isDisabled());
+
+  await page.getByLabel(`${userName} is a member`, { exact: true }).check();
+  await page.getByRole("button", { name: "Save people" }).click();
+  await page.getByText("People saved.").waitFor();
+  await page.reload();
+  check("team member saved", await page.getByLabel(`${userName} is a member`, { exact: true }).isChecked());
+
+  // The new user's view, from a separate cookie jar (the Owner stays logged in here).
+  const api = await request.newContext({ baseURL: base });
+  const login = await api.post("/api/auth/login", { data: { email, password: "secret123" } });
+  check("new user can log in", login.ok(), String(login.status()));
+  // A GET may be retried: a dev server can close an idle keep-alive socket just as it is reused (ECONNRESET only).
+  const jobStatus = async () => (await api.get(`/api/jobs/${jobId}`, { maxRetries: 2 })).status();
+  check("before sharing, the job is hidden from the member (404)", (await jobStatus()) === 404);
+
+  await page.getByLabel("Share a job").selectOption({ label: jobTitle });
+  await page.getByRole("button", { name: "Share job" }).click();
+  await page.getByText("Job shared with the team.").waitFor();
+  await page.getByRole("button", { name: `Stop sharing ${jobTitle}` }).waitFor();
+  check("shared with the team, the member can open the job", (await jobStatus()) === 200);
+
+  await page.getByRole("button", { name: `Stop sharing ${jobTitle}` }).click();
+  await page.getByRole("button", { name: `Stop sharing ${jobTitle}` }).waitFor({ state: "detached" });
+  check("after unsharing, the job is hidden again (404)", (await jobStatus()) === 404);
+  await api.dispose();
+
+  await page.getByRole("button", { name: `Delete team ${teamName}` }).click();
+  await page.waitForURL((url) => url.pathname.endsWith("/admin/teams"));
+  check("team deleted", (await page.getByRole("link", { name: teamName }).count()) === 0);
+  await page.goto(`${base}/admin/users`);
+}
+
 try {
   console.log(`Browser testing ${base}`);
 
@@ -209,6 +255,7 @@ try {
   await page.waitForURL("**/admin/users");
   check("new user appears in the list", await page.getByText(email).isVisible());
   if (auth === "abac") await abacChecks(email, userName);
+  if (auth === "rebac") await rebacChecks(email, userName, jobUrl, stamp);
 
   // Owner: audit log, filtered through the real GET form.
   await page.getByRole("link", { name: "Audit log" }).click();
@@ -219,10 +266,12 @@ try {
   check("audit filter shows the new user's creation", await page.getByText(email).first().isVisible());
   check("audit filter keeps the selected action", (await page.getByLabel("Action").inputValue()) === "user:create");
   check("password never appears in the audit log", (await page.getByText("secret123").count()) === 0);
-  await page.getByLabel("Action").selectOption("roles:update");
+  const accessAction = auth === "rebac" ? "team:update" : "roles:update";
+  await page.getByLabel("Action").selectOption(accessAction);
   await page.getByRole("button", { name: "Filter" }).click();
-  await page.waitForURL(/action=roles%3Aupdate/);
+  await page.waitForURL(new RegExp(`action=${encodeURIComponent(accessAction)}`));
   if (auth === "abac") check("policy changes are in the audit log", await page.getByText("policy: Browser deny").first().isVisible());
+  else if (auth === "rebac") check("team changes are in the audit log", await page.getByText(`team: Browser team ${stamp}`).first().isVisible());
   else check("role matrix change is in the audit log", await page.getByText("-jobs:complete").first().isVisible());
   await page.getByRole("link", { name: "Clear" }).click();
   await page.waitForURL((url) => url.pathname.endsWith("/admin/audit") && !url.search);

@@ -38,7 +38,7 @@ Options:
   --framework <id>      nextjs (default) | tanstack
   --ui <id>             tailwind (default) | mui | vanilla
   --db <id>             postgres (default) | sqlite
-  --auth <id>           rbac (default) | abac
+  --auth <id>           rbac (default) | abac | rebac (beta)
   --tenancy <id>        single (default) | multi
   --multi-tenant        Same as --tenancy multi
   -y, --yes             Use defaults for anything not given; no prompts

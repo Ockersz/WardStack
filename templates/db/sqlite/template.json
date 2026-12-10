@@ -6,7 +6,7 @@
   "status": "stable",
   "order": 1,
   "compatibleWith": {
-    "auth": ["rbac", "abac"]
+    "auth": ["rbac", "abac", "rebac"]
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

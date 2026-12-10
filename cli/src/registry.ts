@@ -60,9 +60,7 @@ export const PLANNED: Record<Kind, { id: string; label: string }[]> = {
     { id: "mysql", label: "MySQL (Drizzle)" },
     { id: "mongodb", label: "MongoDB" },
   ],
-  auth: [
-    { id: "rebac", label: "ReBAC (relationships, OpenFGA)" },
-  ],
+  auth: [],
   tenancy: [],
 };
 

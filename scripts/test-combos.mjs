@@ -17,7 +17,11 @@ import { dirname, join } from "node:path";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+// Upper-case drive letter on Windows: started from a `c:\...` terminal, every path (and the
+// node_modules junction into the deps cache) would otherwise be spelled `c:\...`. Vite follows
+// the junction, sees the project's files as C:\ and its packages as c:\, and TanStack Start's
+// dev handler never registers ("Cannot GET /login").
+const root = join(dirname(fileURLToPath(import.meta.url)), "..").replace(/^[a-z](?=:)/, (d) => d.toUpperCase());
 const args = process.argv.slice(2);
 const browserTest = args.includes("--browser");
 const e2e = args.includes("--e2e") || browserTest;

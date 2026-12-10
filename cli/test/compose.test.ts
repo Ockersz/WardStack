@@ -211,19 +211,23 @@ describe("compose(): real templates", () => {
       assert.ok(ids.includes(id), `${id} should be a composable combination`);
     }
   });
-  it("offers every framework with every UI kit, database, auth model and tenancy mode (2 x 24 combinations)", () => {
+  it("offers every framework with every UI kit, database, auth model and tenancy mode (2 x 36 combinations, 48 stable)", () => {
     const combos = listCombos(loadAdapters(templatesRoot), ["stable", "beta"]);
     const ids = new Set(combos.map((c) => Object.values(c).join("-")));
     for (const framework of ["nextjs", "tanstack"])
       for (const ui of ["tailwind", "mui", "vanilla"])
         for (const db of ["postgres", "sqlite"])
-          for (const auth of ["rbac", "abac"])
+          for (const auth of ["rbac", "abac", "rebac"])
             for (const tenancy of ["single", "multi"]) {
               const id = `${framework}-${ui}-${db}-${auth}-${tenancy}`;
               assert.ok(ids.has(id), `${id} should be a composable combination`);
             }
-    assert.equal(combos.filter((c) => c.framework === "tanstack").length, 24);
-    assert.equal(combos.filter((c) => c.framework === "nextjs").length, 24);
+    assert.equal(combos.filter((c) => c.framework === "tanstack").length, 36);
+    assert.equal(combos.filter((c) => c.framework === "nextjs").length, 36);
+    // ReBAC is beta: the stable list (and the default CLI choices) stay at 48.
+    const stable = listCombos(loadAdapters(templatesRoot), ["stable"]);
+    assert.equal(stable.length, 48);
+    assert.ok(stable.every((c) => c.auth !== "rebac"));
   });
   for (const combo of listCombos(loadAdapters(templatesRoot), ["stable", "beta"])) {
     it(`composes ${Object.values(combo).join("-")} with no collisions and no leftover tokens`, () => {
@@ -330,6 +334,8 @@ interface FrameworkPaths {
   roles: string;
   policies: string;
   policyActions: string;
+  teams: string;
+  team: string;
   organizationEndpoint: string;
   switchSymbol: RegExp;
 }
@@ -340,6 +346,8 @@ const PATHS: Record<string, FrameworkPaths> = {
     roles: "src/app/(app)/admin/roles/page.tsx",
     policies: "src/app/(app)/admin/policies/page.tsx",
     policyActions: "src/app/(app)/admin/policies/actions.ts",
+    teams: "src/app/(app)/admin/teams/page.tsx",
+    team: "src/app/(app)/admin/teams/[id]/page.tsx",
     organizationEndpoint: "src/app/api/auth/organization/route.ts",
     switchSymbol: /switchOrganizationAction/,
   },
@@ -349,6 +357,8 @@ const PATHS: Record<string, FrameworkPaths> = {
     roles: "src/routes/_app/admin/roles.tsx",
     policies: "src/routes/_app/admin/policies.tsx",
     policyActions: "src/app/admin/policies.functions.ts",
+    teams: "src/routes/_app/admin/teams/index.tsx",
+    team: "src/routes/_app/admin/teams/$id.tsx",
     organizationEndpoint: "src/routes/api/auth/organization.ts",
     switchSymbol: /switchOrganizationFn/,
   },
@@ -390,6 +400,11 @@ function checkAuth(targetDir: string, auth: string, paths: FrameworkPaths) {
     for (const f of ["src/server/authz/evaluator.ts", "src/server/db/schema/abac.ts", paths.policies, paths.policyActions]) assert.ok(has(f), f);
     for (const f of ["src/server/db/schema/rbac.ts", paths.roles]) assert.ok(!has(f), `no ${f} with ABAC`);
     assert.match(index, /\/admin\/policies/);
+  } else if (auth === "rebac") {
+    for (const f of ["src/server/authz/evaluator.ts", "src/server/db/schema/rebac.ts", paths.teams, paths.team]) assert.ok(has(f), f);
+    for (const f of ["src/server/db/schema/rbac.ts", "src/server/db/schema/abac.ts", paths.roles, paths.policies]) assert.ok(!has(f), `no ${f} with ReBAC`);
+    assert.match(index, /\/admin\/teams/);
+    assert.match(read(targetDir, "src/server/authz/evaluator.ts"), /export function jobAccess/);
   } else if (auth === "rbac") {
     for (const f of ["src/server/db/schema/rbac.ts", paths.roles]) assert.ok(has(f), f);
     for (const f of ["src/server/authz/evaluator.ts", "src/server/db/schema/abac.ts", paths.policies]) assert.ok(!has(f), `no ${f} with RBAC`);

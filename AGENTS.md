@@ -24,7 +24,7 @@ Developers pick a framework, a UI kit, a database, an auth model and a tenancy m
 | framework | `nextjs` (default), `tanstack` (TanStack Start) | `turborepo` |
 | ui | `tailwind` (default), `mui`, `vanilla` (plain CSS, no dependencies) | |
 | db | `postgres` (default), `sqlite` (Drizzle; libSQL, no Docker) | `mysql`, `mongodb` |
-| auth | `rbac` (default), `abac` (attribute policies) | `rebac` |
+| auth | `rbac` (default), `abac` (attribute policies); beta: `rebac` (relationships and teams) | |
 | tenancy | `single` (default), `multi` | |
 
 **Release policy:** one new option at a time. An option is marked `"status": "stable"` only after every combination it joins passes `npm run test:full`. Planned options appear in the CLI as "coming soon" and cannot be selected (see `PLANNED` in [cli/src/registry.ts](cli/src/registry.ts)).
@@ -73,12 +73,13 @@ Each adapter folder has a `template.json` manifest and a `files/` folder.
 - `auth/rbac/with/framework-nextjs/`: the Users and Role Matrix pages
 - `auth/abac/with/db-postgres/`, `auth/abac/with/db-sqlite/`: the `abac_policies` and `abac_subjects` tables and the `AbacStore` implementation
 - `auth/abac/with/framework-nextjs/`: the Users pages (with department and clearance level) and the `/admin/policies` Policy Manager
+- `auth/rebac/with/db-postgres/`, `auth/rebac/with/db-sqlite/`: the `rebac_teams` and `rebac_tuples` tables and the `RebacStore` implementation; `auth/rebac/with/framework-*/`: the Users pages and the `/admin/teams` pages
 - `ui/tailwind/with/framework-nextjs/`: the PostCSS config
 - `ui/mui/with/framework-nextjs/`: `src/ui/cache-provider.tsx` (`AppRouterCacheProvider`, Emotion SSR). The MUI adapter itself imports no framework: its `ThemeProvider` imports `./cache-provider`, which every framework pair provides
 - `ui/vanilla` needs no pair folder and no dependency: `src/ui/styles.css` is plain CSS (`.ws-*` classes reading `var(--ws-*)`; the neutral and status palette is in `--wsv-*` variables), imported by the root layout like any other kit
 - `tenancy/multi/with/db-postgres/`, `tenancy/multi/with/db-sqlite/`: the `organizations` and `organization_members` tables, tenant helpers and the `TenancyRuntime` for each database (`tenancy/single/with/db-*` hold the no-op tenant helpers and `members`)
 - `tenancy/multi/with/framework-nextjs/`: the organization switcher, its server action and `POST /api/auth/organization`
-- `*/with/framework-tanstack/`: the same glue for TanStack Start: the RBAC and ABAC admin pages (Users, Role Matrix, Policy Manager), `org-switcher.ts` + `org-switch.ts`, `vite.ui.mts` from each UI kit for its Vite plugins, and `ui/mui/with/framework-tanstack/src/ui/cache-provider.tsx` (Emotion SSR)
+- `*/with/framework-tanstack/`: the same glue for TanStack Start: the RBAC, ABAC and ReBAC admin pages (Users, Role Matrix, Policy Manager, Teams), `org-switcher.ts` + `org-switch.ts`, `vite.ui.mts` from each UI kit for its Vite plugins, and `ui/mui/with/framework-tanstack/src/ui/cache-provider.tsx` (Emotion SSR)
 
 A pair folder may have its own `template.json` with dependencies.
 
@@ -89,7 +90,7 @@ Core and every page depend only on these interfaces and module paths. Swapping a
 | Module path | Provided by | Contract |
 |---|---|---|
 | `@/server/db` | db adapter | `store: DataStore` (including the append-only `audit` section), `getDbEnv()`, `closeDb()` (see `src/wardstack/contracts.ts`) |
-| `@/server/authz` | auth adapter | `authz: AuthModel` (including the record-visibility rule `canView` + `visibilityFilter`), `authzNavItems` |
+| `@/server/authz` | auth adapter | `authz: AuthModel` (including the record-visibility rule `canView` + `visibilityFilter`, and the optional `seedDemo`), `authzNavItems` |
 | `@/ui` | ui adapter | every component in `UiKit` (`src/wardstack/ui-contract.ts`), proven by `export const uiKit = {...} satisfies UiKit` |
 | `@/ui/styles.css` | ui adapter | global styles, imported once by the root layout |
 | `@/server/guard` | framework adapter | `getActor`, `requireUser`, `requirePermission`, `currentActor`, `startSession(actor)`, `endSession` |
@@ -103,7 +104,7 @@ Two more fixed points:
 
 - The auth model defines the **storage contract** it needs (RBAC: `RbacStore`, ABAC: `AbacStore`, both in `src/server/authz/store-contract.ts`). Each DB adapter implements it in a pair folder.
 - `src/wardstack/testing/memory-store.ts` is the smallest reference implementation of `DataStore`, `AuthModel` and `TenancyRuntime`, in both tenancy modes. A new DB adapter must behave the same way.
-- **Permissions say what, visibility says which records.** A service checks the permission (`assertCan`) first, then asks the auth model whether the actor can see the record (`authz.canView`, a 404 if not) or which records a list may return (`authz.visibilityFilter`). RBAC and ABAC use `assigneeVisibility` (`src/wardstack/visibility.ts`): `jobs:view_all` sees every job, everyone else sees jobs assigned to them. Visibility never grants an action. `store.jobs.list(scope, visibility)` requires the filter: `{ all: true }`, or the jobs matching ANY criterion (`assigneeId`, `ids`); a filter with no criteria returns nothing.
+- **Permissions say what, visibility says which records.** A service checks the permission (`assertCan`) first, then asks the auth model whether the actor can see the record (`authz.canView`, a 404 if not) or which records a list may return (`authz.visibilityFilter`). RBAC and ABAC use `assigneeVisibility` (`src/wardstack/visibility.ts`): `jobs:view_all` sees every job, everyone else sees jobs assigned to them. Visibility never grants an action. `store.jobs.list(scope, visibility)` requires the filter: `{ all: true }`, or the jobs matching ANY criterion (`assigneeIds`, `ids`); a filter with no criteria returns nothing.
 - **Every tenant-owned store method takes a `TenantScope`** (`members`, `jobs`, role grants, user roles). In single-tenant projects the scope is an empty object; in multi-tenant projects it is `{ organizationId }`. Core services pass `actor.scope` and are identical in both modes.
 
 Changing a contract means updating **every** adapter that implements it, in the same change.
@@ -220,6 +221,17 @@ Harness options: `--only <framework-ui-db-auth-tenancy>` (e.g. `nextjs-tailwind-
 - **Seeding:** a scope with no policies gets the defaults: one `Role: <ROLE>` policy per `defaultRoles` entry (the same baseline as RBAC) plus `Finance can price jobs` (department `finance` and clearance >= 3 may `jobs:edit_pricing`). After that, the Policy Manager owns them: `db:seed` only restores locked policies and prunes stale slugs, and never brings back deleted defaults.
 - `/admin/policies` needs `roles:manage`. Policy changes are audited as `roles:update` (resource type `role`, resource id = policy id, `changes.policy` = name); attribute changes as `user:update`.
 - Departments offered in the Users form come from `ABAC_DEPARTMENTS` in `model.ts`.
+
+## ReBAC adapter notes (`auth/rebac`, beta)
+
+Design: [docs/design/rebac.md](docs/design/rebac.md).
+
+- **Roles say what, relationships say which records.** Roles are tuples on the organization (`organization:self#MANAGER@user:<id>`) and give exactly the permissions listed for them in `permissions.config.ts`: the schema is code, so there is **no Role Matrix** (`sync` stores nothing and only removes tuples of roles that left the config). Relationships decide which jobs a person sees, through `canView`/`visibilityFilter`. Visibility never grants an action.
+- A job is visible to: holders of `jobs:view_all`; its assignee (the `assignee_id` column, not a tuple); the **lead** of any team its assignee belongs to; and everyone on a team it is **shared** with (`job:<id>#shared_with@team:<id>#member`; a lead counts as a member). The evaluator also accepts direct shares with one user (`@user:<id>`); the admin pages only share with teams.
+- `src/server/authz/evaluator.ts` is pure (no imports). **Default deny**, no deny tuples, and teams contain people, never teams, so a check is at most three tuple queries with no recursion. Malformed tuples grant nothing.
+- Tables (tenant-owned): `rebac_teams` (name unique per scope) and `rebac_tuples` (every tuple column plus `organization_id` in the key; `subject_relation` is `""` for a direct subject). An empty id list in a `TupleFilter` matches nothing.
+- **Teams service** (`teamService`, `/admin/teams`): every method needs `roles:manage`. Only active members can be added. **Nobody can change their own place in a team or delete a team they belong to** (403); the People form sends the actor's own row through hidden inputs so saving leaves it as it is. Only jobs the actor can see can be shared (404). Changes are audited as `team:update` (resource type `team`, `changes.team` = name; leads, members and shared jobs as ids).
+- **Seeding:** `seedDemo` (the optional `AuthModel` hook, called by `db:seed` with `SEED_DEMO=true`) creates the team **Field crew** wherever both field-staff demo users are members: `staff2@demo.com` leads it and `staff@demo.com` is a member, so `staff2` sees `staff`'s jobs.
 
 ## TanStack Start adapter notes (`framework/tanstack`)
 

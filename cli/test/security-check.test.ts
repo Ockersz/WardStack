@@ -117,6 +117,7 @@ const COMBOS: Record<Kind, string>[] = [
   { framework: "nextjs", ui: "tailwind", db: "sqlite", auth: "rbac", tenancy: "multi" },
   { framework: "tanstack", ui: "tailwind", db: "postgres", auth: "rbac", tenancy: "single" },
   { framework: "tanstack", ui: "mui", db: "sqlite", auth: "abac", tenancy: "multi" },
+  { framework: "nextjs", ui: "vanilla", db: "postgres", auth: "rebac", tenancy: "multi" },
 ];
 
 for (const combo of COMBOS) {

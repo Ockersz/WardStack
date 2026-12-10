@@ -6,7 +6,7 @@
   "status": "stable",
   "order": 1,
   "compatibleWith": {
-    "auth": ["rbac", "abac"],
+    "auth": ["rbac", "abac", "rebac"],
     "db": ["postgres", "sqlite"],
     "tenancy": ["single", "multi"],
     "ui": ["tailwind", "mui", "vanilla"]

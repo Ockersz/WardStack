@@ -1,7 +1,21 @@
 # Design note: ReBAC auth adapter (`auth/rebac`)
 
-Status: **accepted** (all five recommendations). Step 1, the visibility contract, is implemented.
+Status: **accepted** (all five recommendations). Step 1 (the visibility contract) shipped; steps 2 and 3 (`auth/rebac` as beta, with pages for Next.js and TanStack) are implemented. AGENTS.md ("ReBAC adapter notes") describes what was built.
 Audience: WardStack maintainers and agents working in this repository.
+
+## Changes made during implementation
+
+The sections below are the design as accepted. Building it changed these points:
+
+- **`VisibilityFilter` takes `assigneeIds: string[]`, not one `assigneeId`.** A team lead sees the jobs of several people, which one assignee cannot express. Postgres, SQLite, the memory store and `assigneeVisibility` were changed together.
+- **No `creator` relation.** The filter cannot express "created by" without another criterion, and RBAC does not grant it either. A job is visible to its assignee, the lead of the assignee's team, and everyone it is shared with.
+- **No `schema.ts` and no depth limit.** Teams contain people, never teams, so the rules are fixed code in `evaluator.ts` and a check is at most three tuple queries. Nesting would need the bounded traversal in §6; it is left for version 2.
+- **Role permissions come from `permissions.config.ts` only.** ReBAC has its own storage, so it cannot reuse RBAC's grant tables, and it has no Role Matrix. `sync` stores nothing; it removes role tuples of roles that left the config.
+- **`subject_relation` is `""`, not `NULL`,** for a direct subject, because it is part of the primary key.
+- **`AuthModel.seedDemo` (optional) was added** so the auth model can seed its own demo data (the team "Field crew"). RBAC and ABAC do not implement it.
+- **Sharing a job needs to see it:** `teamService.shareJob` asks `canView` and returns 404 otherwise. The admin pages share with teams only; the evaluator also accepts a direct share with one user.
+- **Users page:** the same as RBAC's (organization role only); teams are shown on `/admin/teams`, not on the Users page.
+- **Lock-out:** nobody can change their own place in a team or delete a team they belong to.
 
 ## 1. What ReBAC adds
 

@@ -58,7 +58,8 @@ export const store: DataStore = {
       if ("all" in visibility) return getDb().select().from(jobs).where(scoped).orderBy(...newestFirst(jobs.createdAt));
       // ANY of the criteria; malformed ids are dropped; no criteria = nothing (fail closed).
       const criteria = [];
-      if (visibility.assigneeId !== undefined && isUuid(visibility.assigneeId)) criteria.push(eq(jobs.assigneeId, visibility.assigneeId));
+      const assigneeIds = (visibility.assigneeIds ?? []).filter(isUuid);
+      if (assigneeIds.length > 0) criteria.push(inArray(jobs.assigneeId, assigneeIds));
       const ids = (visibility.ids ?? []).filter(isUuid);
       if (ids.length > 0) criteria.push(inArray(jobs.id, ids));
       if (criteria.length === 0) return [];

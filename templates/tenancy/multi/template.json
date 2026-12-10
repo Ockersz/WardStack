@@ -7,7 +7,7 @@
   "order": 1,
   "compatibleWith": {
     "db": ["postgres", "sqlite"],
-    "auth": ["rbac", "abac"],
+    "auth": ["rbac", "abac", "rebac"],
     "framework": ["nextjs", "tanstack"]
   },
   "env": [

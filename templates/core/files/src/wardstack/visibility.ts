@@ -12,6 +12,6 @@ export const assigneeVisibility = {
     return actor.capabilities.has("jobs:view_all") || ref.assigneeId === actor.userId;
   },
   async visibilityFilter(_scope: TenantScope, actor: VisibilityActor, _type: ResourceRef["type"]): Promise<VisibilityFilter> {
-    return actor.capabilities.has("jobs:view_all") ? { all: true } : { assigneeId: actor.userId };
+    return actor.capabilities.has("jobs:view_all") ? { all: true } : { assigneeIds: [actor.userId] };
   },
 } satisfies Pick<AuthModel, "canView" | "visibilityFilter">;

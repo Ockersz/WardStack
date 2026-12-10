@@ -77,7 +77,7 @@ export function createMemoryStore() {
         // Same rule as the SQL stores: all, or ANY criterion; no criteria = nothing.
         const visible = (j: JobRecord) =>
           "all" in visibility ||
-          (visibility.assigneeId !== undefined && j.assigneeId === visibility.assigneeId) ||
+          (j.assigneeId !== null && (visibility.assigneeIds?.includes(j.assigneeId) ?? false)) ||
           (visibility.ids?.includes(j.id) ?? false);
         return jobs
           .filter((j) => j._scope === key && visible(j))

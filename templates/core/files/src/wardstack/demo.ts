@@ -95,6 +95,10 @@ export async function seedDemo(
       await store.members.add(scope, idOf(email));
       await authz.setUserRoles(scope, idOf(email), [role]);
     }
+    if (authz.seedDemo) {
+      const members = Object.fromEntries(Object.keys(tenant.roles).map((email) => [email, idOf(email)]));
+      for (const line of await authz.seedDemo(scope, members)) log(`  + ${line}`);
+    }
     if ((await store.jobs.count(scope)) > 0) continue;
     for (const job of tenant.jobs) {
       const createdJob = await store.jobs.create(scope, {
