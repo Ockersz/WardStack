@@ -38,6 +38,11 @@ const RESERVED_RESOURCES = new Set([
   "forbidden", "new", "abac-policies", "abac-subjects", "rebac-teams", "rebac-tuples",
 ]);
 
+/** Folders and modules of the framework adapters: a resource's plural is a folder next to them (src/app/<name>, src/routes/_app/<name>). */
+const RESERVED_PATHS = new Set([
+  "app-shell", "color-mode", "head", "index", "layout", "nav", "navigation", "not-found", "org-switch", "org-switcher", "page", "shell",
+]);
+
 /** Columns every resource has, or that the generator adds itself. */
 const RESERVED_FIELDS = new Set(["id", "status", "assigneeId", "createdById", "createdAt", "updatedAt", "organizationId"]);
 
@@ -45,10 +50,11 @@ const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const FIELD = /^[a-z][a-zA-Z0-9]*$/;
 const STATUS = /^[a-z][a-z0-9_]*$/;
 
-export function validateResourceName(name: string): string | undefined {
+/** Checks a resource's plural name, or (`singular`) its singular, which names no folder. */
+export function validateResourceName(name: string, singular = false): string | undefined {
   if (!NAME.test(name)) return "Use lower-case letters, digits and dashes, starting with a letter (e.g. invoices, work-orders).";
   if (name.length > 40) return "Use at most 40 characters.";
-  if (RESERVED_RESOURCES.has(name)) return `"${name}" is already used by the app. Choose another name.`;
+  if (RESERVED_RESOURCES.has(name) || (!singular && RESERVED_PATHS.has(name))) return `"${name}" is already used by the app. Choose another name.`;
   return undefined;
 }
 

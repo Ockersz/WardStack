@@ -30,7 +30,9 @@ export function %%ONE_PASCAL%%Form({
       <Stack gap="lg">
         {state.error && <Alert tone="danger">{state.error}</Alert>}
         {state.success && <Alert tone="success">{state.success}</Alert>}
+        {/* Keyed on the saved record: after a save, inputs (checkboxes too) start from the new values. */}
         <%%ONE_PASCAL%%FormFields
+          key={record ? new Date(record.updatedAt).getTime() : "new"}
           record={record}
 // %%IF ASSIGNEE%%
           people={people}

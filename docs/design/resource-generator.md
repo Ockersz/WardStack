@@ -1,6 +1,6 @@
 # Design: the resource generator (`create-wardstack add`)
 
-Status: **approved.** Step 0 (the four spread barrels and the record-type registry) and step 1 (`add` for Next.js, with the API smoke checks) are built. The templates are in `templates/resource/` (`core/`, `db/<id>/`, `framework/<id>/`).
+Status: **approved.** Step 0 (the four spread barrels and the record-type registry) step 1 (`add` for Next.js, with the API smoke checks) and step 2 (TanStack Start) are built. The templates are in `templates/resource/` (`core/`, `db/<id>/`, `framework/<id>/`).
 
 ## The problem
 

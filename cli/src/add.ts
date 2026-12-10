@@ -145,7 +145,7 @@ export async function runAdd(argv: string[], templatesRoot: string, version: str
   if (nameError) fail(`Invalid resource name "${name}": ${nameError}`);
 
   const singular = args.singular ?? singularOf(name);
-  const singularError = validateResourceName(singular);
+  const singularError = validateResourceName(singular, true);
   if (singularError) fail(`Invalid singular "${singular}": ${singularError}`);
   if (singular === name) fail(`"${name}" has no distinct singular. Give one with --singular.`);
 

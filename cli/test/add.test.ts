@@ -54,6 +54,7 @@ function generate(selection: Record<Kind, string>): string {
 }
 
 const NEXT_SQLITE = { framework: "nextjs", ui: "tailwind", db: "sqlite", auth: "rbac", tenancy: "single" } as const;
+const TANSTACK_PG = { framework: "tanstack", ui: "mui", db: "postgres", auth: "rebac", tenancy: "multi" } as const;
 
 function spec(name: string, fields: string, extra: Partial<ResourceSpec> = {}): ResourceSpec {
   const singular = extra.singular ?? singularOf(name);
@@ -86,6 +87,15 @@ describe("resource names", () => {
       assert.match(validateResourceName(taken) ?? "", /already used/, taken);
     }
     assert.match(validateResourceName("a".repeat(41)) ?? "", /40/);
+  });
+
+  it("refuses the frameworks' own folder names for the plural, not for the singular", () => {
+    for (const taken of ["navigation", "head", "nav", "index", "layout", "page"]) {
+      assert.match(validateResourceName(taken) ?? "", /already used/, taken);
+    }
+    assert.equal(validateResourceName("pages"), undefined);
+    assert.equal(validateResourceName("page", true), undefined);
+    assert.match(validateResourceName("job", true) ?? "", /already used/);
   });
 
   it("derives singulars and labels", () => {
@@ -216,9 +226,36 @@ describe("renderResource()", () => {
     assert.doesNotMatch(files.get("src/resources/notes/definition.ts")!, /status/i);
   });
 
+  it("writes TanStack Start routes, server functions and API routes", () => {
+    const files = renderResource(templatesRoot, TANSTACK_PG, INVOICES);
+    for (const f of [
+      "src/app/invoices/invoices.functions.ts",
+      "src/app/invoices/form.tsx",
+      "src/routes/_app/invoices/index.tsx",
+      "src/routes/_app/invoices/new.tsx",
+      "src/routes/_app/invoices/$id.tsx",
+      "src/routes/api/invoices/index.ts",
+      "src/routes/api/invoices/$id.ts",
+      "src/server/db/schema/invoices.ts",
+      "src/resources/invoices/service.ts",
+    ]) {
+      assert.ok(files.has(f), f);
+    }
+    assert.ok(![...files.keys()].some((f) => f.startsWith("src/app/(app)/") || f.startsWith("src/app/api/")), "no Next.js files");
+    assert.match(files.get("src/routes/_app/invoices/$id.tsx")!, /createFileRoute\("\/_app\/invoices\/\$id"\)/);
+    assert.match(files.get("src/routes/api/invoices/index.ts")!, /createFileRoute\("\/api\/invoices\/"\)/);
+    for (const [path, content] of files) assert.doesNotMatch(content, /%%|__RES__/, path);
+  });
+
   it("names the parts a stack lacks", () => {
     assert.throws(() => resourceParts(templatesRoot, { ...NEXT_SQLITE, framework: "nope" }), /does not support framework nope/);
     assert.throws(() => resourceParts(templatesRoot, { ...NEXT_SQLITE, db: "nope" }), /does not support db nope/);
+  });
+
+  it("every stable framework has resource templates", () => {
+    for (const fw of loadAdapters(templatesRoot).framework.filter((a) => a.status === "stable")) {
+      assert.ok(existsSync(join(templatesRoot, "resource", "framework", fw.id)), fw.id);
+    }
   });
 
   it("every stable database has resource templates", () => {
@@ -288,6 +325,15 @@ describe("planAdd() / applyAdd()", () => {
     assert.throws(() => planAdd(project, templatesRoot, spec("tasks", "title:text")), /already exist[\s\S]*src\/app\/\(app\)\/tasks\/page\.tsx/);
     assert.equal(readFileSync(mine, "utf8"), "// mine\n");
     assert.ok(!existsSync(join(project, "src", "resources", "tasks")));
+  });
+
+  it("adds to a TanStack Start project, which still passes its security check", () => {
+    const tan = generate(TANSTACK_PG);
+    applyAdd(tan, planAdd(tan, templatesRoot, INVOICES));
+    assert.ok(existsSync(join(tan, "src", "routes", "_app", "invoices", "$id.tsx")));
+    const r = spawnSync(process.execPath, [join(tan, "scripts", "check-security.mjs"), tan], { encoding: "utf8" });
+    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+    assert.doesNotMatch(r.stdout, /^\s+\S+\s+src\/(resources|server\/db|server\/resources|app\/invoices|routes\/(_app|api)\/invoices)/m);
   });
 
   it("the project still passes its security check", () => {
