@@ -11,6 +11,9 @@ Releases are published to npm by GitHub Actions ([.github/workflows/release.yml]
    - npm accepts a short-lived OIDC token from the workflow (**Trusted Publishing**), so no `NPM_TOKEN` secret exists.
    - npm attaches a **provenance attestation**. The package page on npmjs.com then shows which repository, workflow and commit built it, and `npm audit signatures` verifies it.
 5. A tag with a suffix (`v0.3.0-beta.1`) is published on the `next` dist-tag, so `npx create-wardstack` keeps installing the latest stable version.
+6. A separate job creates the **GitHub Release** for the tag, with notes generated from the commits and pull requests since the previous tag (marked as a pre-release for a suffixed tag). It is the only job with write access to the repository.
+
+If the version is already on npm (published by hand, or a re-run), the publish step says so and skips it, and the GitHub Release is still made. Don't publish a tagged version by hand as well: the CI copy is the one with provenance, and only one of them can exist.
 
 ## One-time setup
 
@@ -53,6 +56,7 @@ Watch the **Release** workflow in the Actions tab. When it finishes:
 
 - `npm view create-wardstack version` shows the new version;
 - the npm page shows the provenance badge.
+- the repository's Releases page lists the new version.
 
 ## If a release fails
 
