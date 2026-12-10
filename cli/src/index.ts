@@ -16,6 +16,7 @@ import {
   validateHexColor,
   validateProjectName,
 } from "./brand.js";
+import { ADD_HELP, runAdd } from "./add.js";
 import { compose } from "./compose.js";
 import {
   findTemplatesRoot,
@@ -31,6 +32,7 @@ import {
 
 const HELP = `
 Usage: create-wardstack [directory] [options]
+       create-wardstack add resource <name> [options]   (in an existing project; add --help)
 
 Options:
   --brand <name>        Client brand name (default: from directory)
@@ -73,6 +75,12 @@ function unwrap<T>(value: T): Exclude<T, symbol> {
 }
 
 async function main() {
+  // `add` is a reserved first argument: to create a project in a folder named "add", write ./add.
+  if (process.argv[2] === "add") {
+    if (process.argv.length === 3) return void console.log(ADD_HELP);
+    return runAdd(process.argv.slice(3), findTemplatesRoot(), cliVersion());
+  }
+
   const { values: args, positionals } = parseArgs({
     allowPositionals: true,
     options: {

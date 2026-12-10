@@ -121,8 +121,8 @@ describe("audit service", () => {
     expect(await t.audit.list(t.admin, { action: "job:create", resourceType: "session" })).toEqual([]);
     expect(await t.audit.list(t.admin, { action: "", resourceType: "" })).toHaveLength(2);
 
-    await expect(t.audit.list(t.admin, { action: "job:delete" })).rejects.toBeInstanceOf(ValidationError);
-    await expect(t.audit.list(t.admin, { resourceType: "invoice" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(t.audit.list(t.admin, { action: "Not an action" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(t.audit.list(t.admin, { resourceType: "Not a type" })).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("returns 100 rows by default and never more than the maximum", async () => {

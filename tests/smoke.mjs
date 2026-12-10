@@ -1,5 +1,5 @@
 // End-to-end smoke test against a running generated app (seeded with demo data).
-// Usage: node tests/smoke.mjs http://localhost:3100 [--expect-color #0f766e] [--dev] [--tenancy single|multi] [--auth rbac|abac|rebac]
+// Usage: node tests/smoke.mjs http://localhost:3100 [--expect-color #0f766e] [--dev] [--tenancy single|multi] [--auth rbac|abac|rebac] [--resources invoices,notes]
 //
 // Checks the security boundary through the JSON API (same services as the UI),
 // role-specific rendering of pages, cookie flags and theming.
@@ -12,6 +12,16 @@ const tenancyArg = process.argv.indexOf("--tenancy");
 const tenancy = tenancyArg > 0 ? process.argv[tenancyArg + 1] : "single";
 const authArg = process.argv.indexOf("--auth");
 const auth = authArg > 0 ? process.argv[authArg + 1] : "rbac";
+// Resources added with `create-wardstack add resource` (the harness's --with-resource): their slugs join ADMIN's.
+const resourcesArg = process.argv.indexOf("--resources");
+const resources = resourcesArg > 0 ? process.argv[resourcesArg + 1].split(",").filter(Boolean) : [];
+const CORE_SLUGS = ["jobs:view", "jobs:view_all", "jobs:create", "jobs:edit", "jobs:edit_pricing", "jobs:complete", "jobs:approve", "users:view", "users:manage", "roles:manage", "audit:view"];
+/** ADMIN ("*") holds every core slug and every slug of the added resources, and nothing else. */
+const hasEveryPermission = (caps = []) =>
+  CORE_SLUGS.every((s) => caps.includes(s)) &&
+  resources.every((r) => caps.includes(`${r}:view`) && caps.includes(`${r}:delete`)) &&
+  caps.every((s) => CORE_SLUGS.includes(s) || resources.some((r) => s.startsWith(`${r}:`)));
+const everyPermissionLabel = `${CORE_SLUGS.length} core permissions${resources.length ? ` + ${resources.join(", ")}` : ""}`;
 /** The auth model's admin page for roles:manage: the Role Matrix (RBAC), the Policy Manager (ABAC) or Teams (ReBAC). */
 const ACCESS_PAGE = { abac: "/admin/policies", rebac: "/admin/teams" }[auth] ?? "/admin/roles";
 const PASSWORD = "demo1234";
@@ -58,6 +68,48 @@ function sessionCookieFrom(res) {
 }
 
 const sameSet = (a, b) => JSON.stringify([...(a ?? [])].sort()) === JSON.stringify([...(b ?? [])].sort());
+
+/** Sample input for the resources the harness adds (scripts/test-combos.mjs RESOURCES). */
+const RESOURCE_SAMPLES = {
+  invoices: { one: "invoice", create: { title: "Smoke invoice", amount: 12500, paid: false, status: "draft" }, update: { status: "sent", paid: true } },
+  notes: { one: "note", create: { subject: "Smoke note" }, update: { body: "Updated by smoke" } },
+};
+
+/** CRUD, permissions, validation and audit for one generated resource, through its JSON API. */
+async function resourceChecks(name, { admin, staff }) {
+  const sample = RESOURCE_SAMPLES[name];
+  if (!sample) throw new Error(`smoke: no sample input for resource "${name}"`);
+  console.log(`  -- resource: ${name} --`);
+  check(`anonymous GET /api/${name} -> 401`, (await request(`/api/${name}`)).status === 401);
+  const staffList = await request(`/api/${name}`, { cookie: staff.cookie });
+  check(`STAFF GET /api/${name} -> 403 (no ${name}:view by default)`, staffList.status === 403, String(staffList.status));
+  const staffCreate = await request(`/api/${name}`, { method: "POST", cookie: staff.cookie, json: sample.create });
+  check(`STAFF POST /api/${name} -> 403`, staffCreate.status === 403, String(staffCreate.status));
+  const unknown = await request(`/api/${name}`, { method: "POST", cookie: admin.cookie, json: { ...sample.create, notAField: 1 } });
+  check(`unknown field -> 400`, unknown.status === 400, String(unknown.status));
+
+  const created = await request(`/api/${name}`, { method: "POST", cookie: admin.cookie, json: sample.create });
+  const record = created.body?.[sample.one];
+  check(`ADMIN POST /api/${name} -> 201`, created.status === 201 && typeof record?.id === "string", `${created.status} ${created.text.slice(0, 200)}`);
+  if (!record?.id) return;
+  const list = await request(`/api/${name}`, { cookie: admin.cookie });
+  check(`ADMIN GET /api/${name} lists it`, list.status === 200 && (list.body?.[name] ?? []).some((r) => r.id === record.id), String(list.status));
+  const patched = await request(`/api/${name}/${record.id}`, { method: "PATCH", cookie: admin.cookie, json: sample.update });
+  check(`ADMIN PATCH /api/${name}/:id -> 200`, patched.status === 200 && Object.entries(sample.update).every(([k, v]) => patched.body?.[sample.one]?.[k] === v), `${patched.status} ${patched.text.slice(0, 200)}`);
+  const page = await request(`/${name}/${record.id}`, { cookie: admin.cookie });
+  check(`ADMIN /${name}/:id page renders`, page.status === 200 && page.text.includes(Object.values(sample.create)[0]), String(page.status));
+  const staffGet = await request(`/api/${name}/${record.id}`, { cookie: staff.cookie });
+  check(`STAFF GET /api/${name}/:id -> 403`, staffGet.status === 403, String(staffGet.status));
+  const deleted = await request(`/api/${name}/${record.id}`, { method: "DELETE", cookie: admin.cookie });
+  check(`ADMIN DELETE /api/${name}/:id -> 204`, deleted.status === 204, String(deleted.status));
+  const gone = await request(`/api/${name}/${record.id}`, { cookie: admin.cookie });
+  check(`deleted ${sample.one} -> 404`, gone.status === 404, String(gone.status));
+  const malformed = await request(`/api/${name}/not-a-uuid`, { cookie: admin.cookie });
+  check(`malformed id -> 404`, malformed.status === 404, String(malformed.status));
+  const audit = (await request(`/api/audit?resourceType=${sample.one}&limit=200`, { cookie: admin.cookie })).body?.entries ?? [];
+  const actions = audit.filter((e) => e.resourceId === record.id).map((e) => e.action);
+  check(`${sample.one} create/update/delete are audited`, ["create", "update", "delete"].every((a) => actions.includes(`${sample.one}:${a}`)), JSON.stringify(actions));
+}
 
 /** Multi-tenant demo: North Branch (admin = ADMIN) and South Branch (admin = STAFF, supervisor = MANAGER). */
 async function multiTenantChecks({ admin, supervisor, staff }) {
@@ -119,7 +171,7 @@ async function multiTenantChecks({ admin, supervisor, staff }) {
   // Back to North: full ADMIN again.
   const back = await request("/api/auth/organization", { method: "POST", cookie: adminSouth, json: { organizationId: north?.id } });
   const meBack = await request("/api/auth/me", { cookie: sessionCookieFrom(back) });
-  check("switching back to North restores ADMIN (11 permissions)", meBack.body?.capabilities?.length === 11, JSON.stringify(meBack.body?.capabilities));
+  check(`switching back to North restores ADMIN (${everyPermissionLabel})`, hasEveryPermission(meBack.body?.capabilities), JSON.stringify(meBack.body?.capabilities));
 
   // Audit log isolation. ADMIN in North holds every permission, so anything missing below is tenancy.
   const northSwitches = (await request("/api/audit?action=auth:org_switch&limit=200", { cookie: admin.cookie })).body?.entries ?? [];
@@ -196,7 +248,7 @@ async function main() {
   const meAdmin = await request("/api/auth/me", { cookie: admin.cookie });
   const meSup = await request("/api/auth/me", { cookie: supervisor.cookie });
   const meStaff = await request("/api/auth/me", { cookie: staff.cookie });
-  check("ADMIN has every permission (11)", meAdmin.body?.capabilities?.length === 11, JSON.stringify(meAdmin.body?.capabilities));
+  check(`ADMIN has every permission (${everyPermissionLabel})`, hasEveryPermission(meAdmin.body?.capabilities), JSON.stringify(meAdmin.body?.capabilities));
   check("only ADMIN holds audit:view by default", meAdmin.body?.capabilities?.includes("audit:view") && !meSup.body?.capabilities?.includes("audit:view"));
   check("MANAGER can edit pricing and approve", ["jobs:edit_pricing", "jobs:approve"].every((c) => meSup.body?.capabilities?.includes(c)));
   check("MANAGER cannot manage roles", !meSup.body?.capabilities?.includes("roles:manage"));
@@ -330,6 +382,9 @@ async function main() {
   check("supervisor /admin/audit -> /forbidden", [302, 307, 308].includes(supAuditPage.status) ? (supAuditPage.headers.get("location") ?? "").includes("/forbidden") : supAuditPage.text.includes("/forbidden"), `${supAuditPage.status}`);
   const adminJobsPage = await request("/jobs", { cookie: admin.cookie });
   check("'Audit log' in the sidebar only with audit:view", adminJobsPage.text.includes("/admin/audit") && !supList.text.includes("/admin/audit"));
+
+  // --- Generated resources (create-wardstack add resource) ---
+  for (const name of resources) await resourceChecks(name, { admin, staff });
 
   // --- Tenancy ---
   if (tenancy === "multi") await multiTenantChecks({ admin, supervisor, staff });

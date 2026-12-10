@@ -8,6 +8,7 @@
 //   node scripts/test-combos.mjs --out .tmp/other     (output folder; default .tmp/combos)
 //   node scripts/test-combos.mjs --beta               (also test combinations with beta adapters)
 //   node scripts/test-combos.mjs --fresh              (ignore cached node_modules and run a cold npm install)
+//   node scripts/test-combos.mjs --with-resource      (after install, `create-wardstack add` two resources: see RESOURCES)
 //
 // A combination is releasable only when this passes with --e2e.
 import { spawn, spawnSync } from "node:child_process";
@@ -27,6 +28,7 @@ const browserTest = args.includes("--browser");
 const e2e = args.includes("--e2e") || browserTest;
 const skipBuild = args.includes("--no-build") && !e2e;
 const fresh = args.includes("--fresh");
+const withResource = args.includes("--with-resource");
 const onlyIdx = args.indexOf("--only");
 const only = onlyIdx >= 0 ? args[onlyIdx + 1] : null;
 const outIdx = args.indexOf("--out");
@@ -34,6 +36,18 @@ const outRoot = outIdx >= 0 ? args[outIdx + 1] : join(root, ".tmp", "combos");
 const depsCacheRoot = join(root, ".tmp", "deps-cache");
 const isWin = process.platform === "win32";
 const COLOR = "#7c3aed";
+
+/**
+ * Resources the gate adds with --with-resource. Together they cover every field
+ * type, a guarded field, a status, an assignee, and a resource with neither.
+ * No spaces: on Windows the arguments go through a shell.
+ */
+const RESOURCES = [
+  ["invoices", "--fields", "title:text,amount:money:guarded,quantity:number?,dueDate:date?,paid:boolean,details:longtext?", "--status", "draft,sent,paid", "--assignee"],
+  ["notes", "--fields", "subject:text,body:longtext?"],
+];
+const supportsResources = (combo) => existsSync(join(root, "templates", "resource", "framework", combo.framework));
+const resourceArgs = (combo) => (withResource && supportsResources(combo) ? ["--resources", RESOURCES.map(([name]) => name).join(",")] : []);
 
 function run(cmd, cmdArgs, opts = {}) {
   const started = Date.now();
@@ -152,6 +166,11 @@ for (const combo of selected) {
         "--framework", combo.framework, "--ui", combo.ui, "--db", combo.db, "--auth", combo.auth, "--tenancy", combo.tenancy,
         "--yes", "--no-install", "--no-git"], { cwd: root, capture: true }));
     step("install", () => installWithCache(dir));
+    if (withResource && supportsResources(combo)) {
+      step("add resources", () => {
+        for (const spec of RESOURCES) run("npx", ["tsx", join(root, "cli", "src", "index.ts"), "add", "resource", ...spec, "-y"], { cwd: dir });
+      });
+    }
     step("typecheck", () => run("npm", ["run", "typecheck"], { cwd: dir }));
     step("unit tests", () => run("npm", ["test"], { cwd: dir }));
     if (!skipBuild) step("build", () => run("npm", ["run", "build"], { cwd: dir }));
@@ -176,7 +195,7 @@ for (const combo of selected) {
         server = spawn("npm", ["run", "start"], { cwd: dir, shell: isWin, detached: !isWin, stdio: ["ignore", out, out], env: { ...process.env, PORT: String(appPort) } });
         await waitFor(`http://localhost:${appPort}/login`);
       });
-      step("smoke test", () => run("node", [join(root, "tests", "smoke.mjs"), `http://localhost:${appPort}`, "--expect-color", COLOR, "--tenancy", combo.tenancy, "--auth", combo.auth], { cwd: root }));
+      step("smoke test", () => run("node", [join(root, "tests", "smoke.mjs"), `http://localhost:${appPort}`, "--expect-color", COLOR, "--tenancy", combo.tenancy, "--auth", combo.auth, ...resourceArgs(combo)], { cwd: root }));
 
       if (browserTest) {
         killTree(server);

@@ -1,0 +1,75 @@
+"use client";
+
+import { useActionState } from "react";
+import type { %%ONE_PASCAL%%Record } from "@/resources/%%RES%%/definition";
+import { %%ONE_PASCAL%%FormFields, use%%ONE_PASCAL%%FormAccess } from "@/resources/%%RES%%/form-fields";
+import type { FormState } from "@/server/form-state";
+import { Alert, Button, Stack } from "@/ui";
+import { Can } from "@/wardstack/react/can";
+import { create%%ONE_PASCAL%%Action, delete%%ONE_PASCAL%%Action, update%%ONE_PASCAL%%Action } from "./actions";
+
+/** One form for every role: fields the user may not change are disabled (the service rejects them anyway). */
+export function %%ONE_PASCAL%%Form({
+  record,
+// %%IF ASSIGNEE%%
+  people,
+// %%END%%
+}: {
+  record?: %%ONE_PASCAL%%Record;
+// %%IF ASSIGNEE%%
+  people: { id: string; name: string }[];
+// %%END%%
+}) {
+  const isNew = !record;
+  const { canSubmit } = use%%ONE_PASCAL%%FormAccess(isNew);
+  const action = isNew ? create%%ONE_PASCAL%%Action : update%%ONE_PASCAL%%Action.bind(null, record.id);
+  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
+
+  return (
+    <form action={formAction}>
+      <Stack gap="lg">
+        {state.error && <Alert tone="danger">{state.error}</Alert>}
+        {state.success && <Alert tone="success">{state.success}</Alert>}
+        <%%ONE_PASCAL%%FormFields
+          record={record}
+// %%IF ASSIGNEE%%
+          people={people}
+// %%END%%
+          values={state.values}
+          errors={state.fieldErrors}
+        />
+        {canSubmit && (
+          <div>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Saving…" : isNew ? "Create %%ONE_LABEL_LOWER%%" : "Save changes"}
+            </Button>
+          </div>
+        )}
+      </Stack>
+    </form>
+  );
+}
+
+/** Delete, after a confirmation. <Can> hides it; the service enforces %%RES%%:delete. */
+export function %%ONE_PASCAL%%DeleteButton({ id }: { id: string }) {
+  const [state, action, pending] = useActionState<FormState>(delete%%ONE_PASCAL%%Action.bind(null, id), {});
+  return (
+    <Can do="%%RES%%:delete">
+      <form
+        action={action}
+        onSubmit={(event) => {
+          if (!window.confirm("Delete this %%ONE_LABEL_LOWER%%? This cannot be undone.")) event.preventDefault();
+        }}
+      >
+        <Stack gap="sm">
+          {state.error && <Alert tone="danger">{state.error}</Alert>}
+          <div>
+            <Button type="submit" variant="danger" disabled={pending}>
+              Delete %%ONE_LABEL_LOWER%%
+            </Button>
+          </div>
+        </Stack>
+      </form>
+    </Can>
+  );
+}
