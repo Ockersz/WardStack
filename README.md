@@ -10,7 +10,7 @@ npx create-wardstack my-app
 
 WardStack builds a project from the options you pick: framework, UI kit, database, auth model and tenancy. The result is plain code that you own. It has no runtime dependency on WardStack, so you can change anything.
 
-> **Status:** `create-wardstack` is not on npm yet. Until the first release, run it from this repository (see [Run from source](#run-from-source)).
+[![npm](https://img.shields.io/npm/v/create-wardstack)](https://www.npmjs.com/package/create-wardstack) Requires Node 20.12 or later, and Docker only if you choose Postgres.
 
 ## What you get
 
@@ -66,7 +66,7 @@ All 72 combinations are tested end to end on every change: generate, install, ty
 
 ## Run from source
 
-Requires Node 20.12 or later, and Docker only if you choose Postgres.
+To try unreleased changes, run the CLI from this repository:
 
 ```bash
 git clone https://github.com/Ockersz/WardStack.git
