@@ -65,18 +65,29 @@ const quickLogin = async (label) => {
   await page.waitForURL("**/jobs");
 };
 
-/** RBAC: the Role Matrix (Owner is logged in). */
+/**
+ * Ticks or unticks a checkbox once React has hydrated it. A click on server-rendered
+ * HTML before hydration can be undone by hydration (MUI checkboxes are controlled
+ * internally): Playwright then reports "Clicking the checkbox did not change its state".
+ */
+async function setChecked(locator, value) {
+  await locator.waitFor();
+  await page.waitForFunction((el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$")), await locator.elementHandle());
+  await locator.setChecked(value);
+}
+
+/** The Role Matrix, RBAC and ReBAC (Owner is logged in). */
 async function roleMatrixChecks() {
   await page.goto(`${base}/admin/roles`);
   check("ADMIN column is locked", await page.getByLabel("ADMIN: jobs:view", { exact: true }).isDisabled());
   const staffComplete = page.getByLabel("STAFF: jobs:complete", { exact: true });
   check("STAFF has jobs:complete before", await staffComplete.isChecked());
-  await staffComplete.uncheck();
+  await setChecked(staffComplete, false);
   await page.getByRole("button", { name: "Save permissions" }).click();
   await page.getByText("Permissions saved.").waitFor();
   await page.reload();
   check("matrix change persisted (STAFF lost jobs:complete)", !(await page.getByLabel("STAFF: jobs:complete", { exact: true }).isChecked()));
-  await page.getByLabel("STAFF: jobs:complete", { exact: true }).check();
+  await setChecked(page.getByLabel("STAFF: jobs:complete", { exact: true }), true);
   await page.getByRole("button", { name: "Save permissions" }).click();
   await page.getByText("Permissions saved.").waitFor();
   await page.reload();
@@ -108,7 +119,7 @@ async function abacChecks(email, userName) {
   check("locked super-role policy has no buttons", (await page.getByText("Role: ADMIN").first().isVisible()) && (await page.getByRole("button", { name: "Delete Role: ADMIN" }).count()) === 0);
   await page.getByLabel("Name", { exact: true }).fill("Browser deny");
   await page.getByLabel("Effect").selectOption("deny");
-  await page.getByLabel("jobs:complete", { exact: true }).check();
+  await setChecked(page.getByLabel("jobs:complete", { exact: true }), true);
   await page.getByLabel("Condition 1: attribute").selectOption("department");
   await page.getByLabel("Condition 1: operator").selectOption("eq");
   await page.getByLabel("Condition 1: value").fill("finance");
@@ -145,7 +156,7 @@ async function rebacChecks(email, userName, jobUrl, stamp) {
   await page.waitForURL(/\/admin\/teams\/[0-9a-f-]{36}$/);
   check("own row in a team is read-only", await page.getByLabel("Olivia Owner is a member", { exact: true }).isDisabled());
 
-  await page.getByLabel(`${userName} is a member`, { exact: true }).check();
+  await setChecked(page.getByLabel(`${userName} is a member`, { exact: true }), true);
   await page.getByRole("button", { name: "Save people" }).click();
   await page.getByText("People saved.").waitFor();
   await page.reload();
