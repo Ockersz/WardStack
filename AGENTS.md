@@ -24,7 +24,7 @@ Developers pick a framework, a UI kit, a database, an auth model and a tenancy m
 | framework | `nextjs` (default), `tanstack` (TanStack Start) | `turborepo` |
 | ui | `tailwind` (default), `mui`, `vanilla` (plain CSS, no dependencies) | |
 | db | `postgres` (default), `sqlite` (Drizzle; libSQL, no Docker) | `mysql`, `mongodb` |
-| auth | `rbac` (default), `abac` (attribute policies); beta: `rebac` (relationships and teams) | |
+| auth | `rbac` (default), `abac` (attribute policies), `rebac` (relationships and teams) | |
 | tenancy | `single` (default), `multi` | |
 
 **Release policy:** one new option at a time. An option is marked `"status": "stable"` only after every combination it joins passes `npm run test:full`. Planned options appear in the CLI as "coming soon" and cannot be selected (see `PLANNED` in [cli/src/registry.ts](cli/src/registry.ts)).
@@ -222,7 +222,7 @@ Harness options: `--only <framework-ui-db-auth-tenancy>` (e.g. `nextjs-tailwind-
 - `/admin/policies` needs `roles:manage`. Policy changes are audited as `roles:update` (resource type `role`, resource id = policy id, `changes.policy` = name); attribute changes as `user:update`.
 - Departments offered in the Users form come from `ABAC_DEPARTMENTS` in `model.ts`.
 
-## ReBAC adapter notes (`auth/rebac`, beta)
+## ReBAC adapter notes (`auth/rebac`)
 
 Design: [docs/design/rebac.md](docs/design/rebac.md).
 

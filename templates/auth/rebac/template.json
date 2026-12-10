@@ -3,7 +3,7 @@
   "id": "rebac",
   "label": "ReBAC (relationships and teams)",
   "hint": "Roles give permissions; relationships (assignee, team lead, shared with) decide which records",
-  "status": "beta",
+  "status": "stable",
   "order": 2,
   "compatibleWith": {
     "db": ["postgres", "sqlite"],

@@ -211,7 +211,7 @@ describe("compose(): real templates", () => {
       assert.ok(ids.includes(id), `${id} should be a composable combination`);
     }
   });
-  it("offers every framework with every UI kit, database, auth model and tenancy mode (2 x 36 combinations, 48 stable)", () => {
+  it("offers every framework with every UI kit, database, auth model and tenancy mode (2 x 36 combinations, all stable)", () => {
     const combos = listCombos(loadAdapters(templatesRoot), ["stable", "beta"]);
     const ids = new Set(combos.map((c) => Object.values(c).join("-")));
     for (const framework of ["nextjs", "tanstack"])
@@ -224,10 +224,8 @@ describe("compose(): real templates", () => {
             }
     assert.equal(combos.filter((c) => c.framework === "tanstack").length, 36);
     assert.equal(combos.filter((c) => c.framework === "nextjs").length, 36);
-    // ReBAC is beta: the stable list (and the default CLI choices) stay at 48.
     const stable = listCombos(loadAdapters(templatesRoot), ["stable"]);
-    assert.equal(stable.length, 48);
-    assert.ok(stable.every((c) => c.auth !== "rebac"));
+    assert.equal(stable.length, 72);
   });
   for (const combo of listCombos(loadAdapters(templatesRoot), ["stable", "beta"])) {
     it(`composes ${Object.values(combo).join("-")} with no collisions and no leftover tokens`, () => {

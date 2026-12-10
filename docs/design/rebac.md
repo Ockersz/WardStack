@@ -1,6 +1,6 @@
 # Design note: ReBAC auth adapter (`auth/rebac`)
 
-Status: **accepted** (all five recommendations). Step 1 (the visibility contract) shipped; steps 2 and 3 (`auth/rebac` as beta, with pages for Next.js and TanStack) are implemented. AGENTS.md ("ReBAC adapter notes") describes what was built.
+Status: **accepted** (all five recommendations). All four steps shipped: `auth/rebac` is stable, with pages for Next.js and TanStack, after every combination passed `test:full`. AGENTS.md ("ReBAC adapter notes") describes what was built.
 Audience: WardStack maintainers and agents working in this repository.
 
 ## Changes made during implementation
