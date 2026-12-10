@@ -139,7 +139,6 @@ const results = [];
 for (const combo of selected) {
   const dir = join(outRoot, combo.id);
   // Each combination gets its own ports (skipping any that are taken), so runs never collide.
-  const dbPort = await freePort(55400 + combo.index * 10);
   const appPort = await freePort(3200 + combo.index * 10);
   let server;
   const started = Date.now();
@@ -158,7 +157,11 @@ for (const combo of selected) {
     if (!skipBuild) step("build", () => run("npm", ["run", "build"], { cwd: dir }));
 
     if (e2e) {
-      // Give each combination its own ports so runs never collide.
+      // Give each combination its own database port so runs never collide. Probed here, just
+      // before Docker binds it (not before the build, minutes earlier), and kept below the
+      // ephemeral ranges (Linux 32768-60999, Windows 49152-65535): a port in those can be
+      // taken by any outgoing connection in between ("address already in use" on CI).
+      const dbPort = await freePort(15400 + combo.index * 10);
       const envPath = join(dir, ".env");
       let env = readFileSync(envPath, "utf8");
       env = env.replace(/^POSTGRES_PORT=.*$/m, `POSTGRES_PORT=${dbPort}`).replace(/localhost:5432\//g, `localhost:${dbPort}/`);
