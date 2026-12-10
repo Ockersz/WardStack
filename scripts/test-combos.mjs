@@ -205,7 +205,7 @@ for (const combo of selected) {
           server = spawn("npm", ["run", "dev"], { cwd: dir, shell: isWin, detached: !isWin, stdio: ["ignore", out, out], env: { ...process.env, PORT: String(devPort) } });
           await waitFor(`http://localhost:${devPort}/login`, 180_000);
         });
-        step("browser test", () => run("node", [join(root, "tests", "browser.mjs"), `http://localhost:${devPort}`, "--tenancy", combo.tenancy, "--auth", combo.auth], { cwd: dir }));
+        step("browser test", () => run("node", [join(root, "tests", "browser.mjs"), `http://localhost:${devPort}`, "--tenancy", combo.tenancy, "--auth", combo.auth, ...resourceArgs(combo)], { cwd: dir }));
       }
     }
     results.push({ id: combo.id, ok: true, secs: (Date.now() - started) / 1000 });

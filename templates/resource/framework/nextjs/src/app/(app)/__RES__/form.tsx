@@ -52,17 +52,21 @@ export function %%ONE_PASCAL%%Form({
   );
 }
 
-/** Delete, after a confirmation. <Can> hides it; the service enforces %%RES%%:delete. */
+const confirmed = () => window.confirm("Delete this %%ONE_LABEL_LOWER%%? This cannot be undone.");
+
+/**
+ * Delete, after a confirmation. <Can> hides it; the service enforces %%RES%%:delete.
+ * The confirmation is asked inside the action, not in onSubmit: React replays a form
+ * submitted before hydration by calling the action only, so onSubmit would be skipped.
+ */
 export function %%ONE_PASCAL%%DeleteButton({ id }: { id: string }) {
-  const [state, action, pending] = useActionState<FormState>(delete%%ONE_PASCAL%%Action.bind(null, id), {});
+  const [state, action, pending] = useActionState<FormState>(
+    async (prev) => (confirmed() ? delete%%ONE_PASCAL%%Action(id, prev) : prev),
+    {},
+  );
   return (
     <Can do="%%RES%%:delete">
-      <form
-        action={action}
-        onSubmit={(event) => {
-          if (!window.confirm("Delete this %%ONE_LABEL_LOWER%%? This cannot be undone.")) event.preventDefault();
-        }}
-      >
+      <form action={action}>
         <Stack gap="sm">
           {state.error && <Alert tone="danger">{state.error}</Alert>}
           <div>

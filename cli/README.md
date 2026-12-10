@@ -34,6 +34,19 @@ npx create-wardstack my-app --brand "SparkleClean Ops" --color "#0f766e" \
 
 Add `--multi-tenant` (same as `--tenancy multi`) for organizations or branches with isolated data. One login can hold different roles in each organization and switch between them.
 
+## Add your own resources
+
+Inside a generated project:
+
+```bash
+npx create-wardstack add resource invoices \
+  --fields "title:text, amount:money:guarded, dueDate:date?, paid:boolean" \
+  --status draft,sent,paid --assignee
+npm run db:generate && npm run db:migrate && npm run db:seed
+```
+
+This adds the table, a permission-checked and audited service with its tests, pages and a JSON API. The new permissions show up in the Role Matrix. The command only creates new files and never edits yours. Run `npx create-wardstack add --help` for every option.
+
 ## What you get
 
 - Login with HttpOnly, SameSite=Strict session cookies.

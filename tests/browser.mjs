@@ -1,5 +1,5 @@
 // Browser test: drives the real forms (server actions) in a seeded app running in DEVELOPMENT mode.
-// Usage: node tests/browser.mjs http://localhost:3300 [--tenancy single|multi] [--auth rbac|abac|rebac]
+// Usage: node tests/browser.mjs http://localhost:3300 [--tenancy single|multi] [--auth rbac|abac|rebac] [--resources invoices,notes]
 // Uses an installed Edge or Chrome via playwright-core (no browser download).
 import { chromium, request } from "playwright-core";
 
@@ -10,6 +10,9 @@ const authArg = process.argv.indexOf("--auth");
 const auth = authArg > 0 ? process.argv[authArg + 1] : "rbac";
 const ACCESS_PAGE = { abac: "/admin/policies", rebac: "/admin/teams" }[auth] ?? "/admin/roles";
 const ACCESS_LINK = { abac: "Policies", rebac: "Teams" }[auth] ?? "Roles & permissions";
+// Resources added with `create-wardstack add resource` (the harness's --with-resource, see RESOURCES there).
+const resourcesArg = process.argv.indexOf("--resources");
+const resources = resourcesArg > 0 ? process.argv[resourcesArg + 1].split(",").filter(Boolean) : [];
 let passes = 0;
 let failures = 0;
 function check(name, ok, detail = "") {
@@ -33,6 +36,12 @@ async function launch() {
 
 const browser = await launch();
 const page = await browser.newPage({ colorScheme: "light" });
+// Delete buttons ask window.confirm(): accept, and count, so a check can tell a confirmation was shown.
+let dialogsAccepted = 0;
+page.on("dialog", (dialog) => {
+  dialogsAccepted++;
+  void dialog.accept();
+});
 // Console errors and uncaught exceptions, e.g. React hydration mismatches. Failed
 // HTTP loads are expected: the test opens 403/404 pages on purpose.
 const pageErrors = [];
@@ -42,7 +51,9 @@ function watchErrors(p, label = "") {
   p.on("console", (m) => {
     const text = m.text();
     const relevant = m.type() === "error" || (m.type() === "warning" && /hydrat|did not match|mismatch/i.test(text));
-    if (relevant && !/Failed to load resource/.test(text)) pageErrors.push(`${label}${m.type()}: ${firstLine(text)}`);
+    if (!relevant || /Failed to load resource/.test(text)) return;
+    const detail = /hydrat|did not match|mismatch/i.test(text) ? text.replace(/\s+/g, " ").slice(0, 1500) : firstLine(text);
+    pageErrors.push(`${label}${m.type()} on ${new URL(p.url()).pathname}: ${detail}`);
   });
 }
 watchErrors(page);
@@ -142,6 +153,151 @@ async function setChecked(locator, value) {
   await locator.waitFor();
   await page.waitForFunction((el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$")), await locator.elementHandle());
   await locator.setChecked(value);
+}
+
+/**
+ * Gives (or takes back) STAFF these permissions in the active organization, the
+ * way an admin would: the Role Matrix (RBAC, ReBAC) or an allow policy for the
+ * STAFF role (ABAC). Owner is logged in.
+ */
+async function grantStaff(slugs, grant, policyName) {
+  if (auth === "abac") {
+    await page.goto(`${base}/admin/policies`);
+    if (grant) {
+      await page.getByLabel("Name", { exact: true }).fill(policyName);
+      await page.getByLabel("Effect").selectOption("allow");
+      for (const slug of slugs) await setChecked(page.getByLabel(slug, { exact: true }), true);
+      await page.getByLabel("Condition 1: attribute").selectOption("roles");
+      await page.getByLabel("Condition 1: operator").selectOption("includes");
+      await page.getByLabel("Condition 1: value").fill("STAFF");
+      await page.getByRole("button", { name: "Create policy" }).click();
+      await page.getByText(`Policy "${policyName}" created.`).waitFor();
+    } else {
+      await page.getByRole("button", { name: `Delete ${policyName}`, exact: true }).click();
+      await page.getByRole("button", { name: `Delete ${policyName}`, exact: true }).waitFor({ state: "detached" });
+    }
+    return;
+  }
+  await page.goto(`${base}/admin/roles`);
+  for (const slug of slugs) await setChecked(page.getByLabel(`STAFF: ${slug}`, { exact: true }), grant);
+  await page.getByRole("button", { name: "Save permissions" }).click();
+  await page.getByText("Permissions saved.").waitFor();
+}
+
+/**
+ * The generated Invoices pages (create-wardstack add resource, see RESOURCES in
+ * scripts/test-combos.mjs): every field type through the real form, a guarded
+ * field, assignee visibility, delete and the audit log. Owner is logged in; ends
+ * logged in as Owner.
+ */
+async function invoiceChecks(stamp) {
+  const title = `Browser invoice ${stamp}`;
+  const policyName = `Browser staff invoices ${stamp}`;
+  await page.getByRole("link", { name: "Invoices" }).click();
+  await page.waitForURL("**/invoices");
+  check("Invoices is in the sidebar and opens the list", true);
+
+  await page.getByRole("link", { name: "New invoice" }).first().click();
+  await page.waitForURL("**/invoices/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Quantity").fill("3");
+  await page.getByLabel("Due date").fill("2027-01-15");
+  await setChecked(page.getByLabel("Paid", { exact: true }), true);
+  await page.getByLabel("Status").selectOption("sent");
+  await page.getByLabel("Assignee").selectOption({ label: "Fran Field" });
+  await page.getByLabel("Details").fill("Made by the browser test.");
+  await page.getByLabel("Amount (USD)").fill("99.95");
+  await page.getByRole("button", { name: "Create invoice" }).click();
+  await page.waitForURL(/\/invoices\/[0-9a-f-]{36}$/);
+  const invoiceUrl = page.url();
+  const invoiceId = invoiceUrl.split("/").pop();
+  check("invoice created and redirected to its page", (await page.getByRole("heading", { level: 1 }).textContent())?.includes(title));
+  check(
+    "every field type saved (text, number, date, boolean, status, assignee, money)",
+    (await page.getByLabel("Quantity").inputValue()) === "3" &&
+      (await page.getByLabel("Due date").inputValue()) === "2027-01-15" &&
+      (await page.getByLabel("Paid", { exact: true }).isChecked()) &&
+      (await page.getByLabel("Status").inputValue()) === "sent" &&
+      (await page.getByLabel("Amount (USD)").inputValue()) === "99.95",
+  );
+
+  await page.getByLabel("Title").fill(`${title} (edited)`);
+  await setChecked(page.getByLabel("Paid", { exact: true }), false);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByText("Changes saved.").waitFor();
+  check("invoice edit saved", (await page.getByRole("heading", { level: 1 }).textContent())?.includes("(edited)"));
+  check("unticked checkbox shows the saved value", !(await page.getByLabel("Paid", { exact: true }).isChecked()));
+  await page.reload();
+  check("unticked checkbox persisted", !(await page.getByLabel("Paid", { exact: true }).isChecked()));
+
+  // Bypass the browser's own required check to prove the server validates too.
+  // After hydration: changing server-rendered HTML first would be a hydration mismatch.
+  const titleInput = page.getByLabel("Title");
+  await page.waitForFunction((el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$")), await titleInput.elementHandle());
+  await titleInput.evaluate((el) => el.removeAttribute("required"));
+  await page.getByLabel("Title").fill("");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByText("Please fix the highlighted fields.").waitFor();
+  check("empty title shows the server's field error", true);
+
+  // One more invoice, assigned to nobody: staff must not see it.
+  const other = await page.request.post(`${base}/api/invoices`, { data: { title: `Unassigned invoice ${stamp}` } });
+  check("unassigned invoice created through the API", other.status() === 201, String(other.status()));
+  const otherId = (await other.json()).invoice?.id;
+
+  await grantStaff(["invoices:view", "invoices:edit"], true, policyName);
+  await logout();
+  await quickLogin("Field staff");
+  await page.getByRole("link", { name: "Invoices" }).click();
+  await page.waitForURL("**/invoices");
+  check("staff sees the invoice assigned to them", await page.getByRole("link", { name: `${title} (edited)` }).isVisible());
+  check("staff does not see an unassigned invoice", (await page.getByText(`Unassigned invoice ${stamp}`).count()) === 0);
+  check("staff has no New invoice button (no invoices:create)", (await page.getByRole("link", { name: "New invoice" }).count()) === 0);
+  await page.goto(invoiceUrl);
+  check("guarded Amount is disabled for staff (no invoices:edit_amount)", await page.getByLabel("Amount (USD)").isDisabled());
+  check("the rest stays editable (invoices:edit)", !(await page.getByLabel("Title").isDisabled()));
+  check("staff has no Delete button (no invoices:delete)", (await page.getByRole("button", { name: "Delete invoice" }).count()) === 0);
+  await page.getByLabel("Title").fill(`${title} (staff)`);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByText("Changes saved.").waitFor();
+  check("staff edit saved", (await page.getByRole("heading", { level: 1 }).textContent())?.includes("(staff)"));
+  await page.goto(`${base}/invoices/${otherId}`);
+  await page.getByText(/not found/i).first().waitFor();
+  check("staff opening an unassigned invoice gets the 404 page", true);
+
+  await logout();
+  await quickLogin("Owner");
+  await grantStaff(["invoices:view", "invoices:edit"], false, policyName);
+  await page.goto(invoiceUrl);
+  const dialogsBefore = dialogsAccepted;
+  await page.getByRole("button", { name: "Delete invoice" }).click();
+  await page.waitForURL((url) => url.pathname.endsWith("/invoices"));
+  check("deleting asked for a confirmation", dialogsAccepted === dialogsBefore + 1, String(dialogsAccepted - dialogsBefore));
+  check("invoice deleted after confirming", (await page.getByText(`${title} (staff)`).count()) === 0);
+  await page.request.delete(`${base}/api/invoices/${otherId}`);
+
+  await page.goto(`${base}/admin/audit?action=invoice:delete`);
+  check("the deletion is in the audit log", await page.getByText(invoiceId).first().isVisible());
+  await page.goto(`${base}/admin/audit?action=invoice:update`);
+  check("the staff edit is in the audit log", await page.getByText("staff@demo.com").first().isVisible());
+}
+
+/** The generated Notes pages: a resource with no status, assignee or guarded field. Owner is logged in. */
+async function noteChecks(stamp) {
+  const subject = `Browser note ${stamp}`;
+  await page.getByRole("link", { name: "Notes" }).click();
+  await page.waitForURL("**/notes");
+  await page.getByRole("link", { name: "New note" }).first().click();
+  await page.waitForURL("**/notes/new");
+  await page.getByLabel("Subject").fill(subject);
+  await page.getByRole("button", { name: "Create note" }).click();
+  await page.waitForURL(/\/notes\/[0-9a-f-]{36}$/);
+  check("note created", (await page.getByRole("heading", { level: 1 }).textContent())?.includes(subject));
+  const dialogsBefore = dialogsAccepted;
+  await page.getByRole("button", { name: "Delete note" }).click();
+  await page.waitForURL((url) => url.pathname.endsWith("/notes"));
+  check("deleting asked for a confirmation", dialogsAccepted === dialogsBefore + 1, String(dialogsAccepted - dialogsBefore));
+  check("note deleted", (await page.getByText(subject).count()) === 0);
 }
 
 /** The Role Matrix, RBAC and ReBAC (Owner is logged in). */
@@ -335,6 +491,9 @@ try {
   check("new user appears in the list", await page.getByText(email).isVisible());
   if (auth === "abac") await abacChecks(email, userName);
   if (auth === "rebac") await rebacChecks(email, userName, jobUrl, stamp);
+  if (resources.includes("invoices")) await invoiceChecks(stamp);
+  if (resources.includes("notes")) await noteChecks(stamp);
+  if (resources.length) await page.goto(`${base}/admin/users`);
 
   // Owner: audit log, filtered through the real GET form.
   await page.getByRole("link", { name: "Audit log" }).click();

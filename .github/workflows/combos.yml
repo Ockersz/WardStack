@@ -1,6 +1,6 @@
 # WardStack's own CI: the CLI tests, then EVERY supported combination through
-# the full gate (generate, install, typecheck, unit tests, build, database,
-# smoke test, browser test), one parallel job per combination.
+# the full gate (generate, install, add two resources, typecheck, unit tests,
+# build, database, smoke test, browser test), one parallel job per combination.
 #
 # The matrix comes from the CLI itself (--list-combos --beta), so a new adapter
 # or a new compatibleWith entry is tested without editing this file.
@@ -75,7 +75,9 @@ jobs:
       - name: Full gate
         env:
           COMBO: ${{ matrix.combo }}
-        run: npm run test:full -- --beta --only "$COMBO"
+        # --with-resource: after generating, `create-wardstack add` two resources (see RESOURCES in
+        # scripts/test-combos.mjs); the unit, smoke and browser tests then cover them too.
+        run: npm run test:full -- --beta --with-resource --only "$COMBO"
       - name: Keep the browser screenshot of a failure
         if: failure()
         uses: actions/upload-artifact@v7
