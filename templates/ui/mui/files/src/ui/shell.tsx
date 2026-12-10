@@ -1,4 +1,5 @@
 import type { AppShellProps } from "@/wardstack/ui-contract";
+import { ColorModeToggle } from "./color-mode";
 import { Anchor } from "./links";
 import { NavLinkFace, OrganizationSwitcher, ShellFrame, SidebarBrand, SidebarFooter, SidebarNav } from "./shell-parts";
 
@@ -23,6 +24,7 @@ export function AppShell({ brand, nav, user, footer, LinkComponent, organization
               </Anchor>
             ))}
           </SidebarNav>
+          <ColorModeToggle />
           {(user || footer) && <SidebarFooter user={user}>{footer}</SidebarFooter>}
         </>
       }

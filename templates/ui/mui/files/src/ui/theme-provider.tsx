@@ -1,6 +1,7 @@
 import { themeToCssText } from "@/wardstack/theme";
 import type { ThemeProviderProps } from "@/wardstack/ui-contract";
 import { UiCacheProvider } from "./cache-provider";
+import { ColorModeProvider } from "./color-mode";
 import { MuiRoot } from "./mui-root";
 
 /**
@@ -8,12 +9,14 @@ import { MuiRoot } from "./mui-root";
  * CSS variables (like every UI adapter) and provides the MUI theme built from
  * the same config. `./cache-provider` comes from the framework pair folder.
  */
-export function ThemeProvider({ children }: ThemeProviderProps) {
+export function ThemeProvider({ colorMode, children }: ThemeProviderProps) {
   return (
     <>
       <style id="wardstack-theme" dangerouslySetInnerHTML={{ __html: themeToCssText() }} />
       <UiCacheProvider>
-        <MuiRoot>{children}</MuiRoot>
+        <MuiRoot>
+          <ColorModeProvider choice={colorMode}>{children}</ColorModeProvider>
+        </MuiRoot>
       </UiCacheProvider>
     </>
   );

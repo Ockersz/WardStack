@@ -10,6 +10,7 @@ import { LinkButton, TextLink } from "./links";
 import { Alert, Badge, Card, EmptyState, Table, TBody, Td, Th, THead, Tr } from "./display";
 import { Checkbox, Field, Fieldset, Input, Select, Textarea } from "./form";
 import { Grid, Inline, PageHeader, Stack, Text } from "./layout";
+import { ColorModeToggle } from "./color-mode";
 import { AppShell, AuthLayout } from "./shell";
 import { ThemeProvider } from "./theme-provider";
 
@@ -21,6 +22,7 @@ export {
   Button,
   Card,
   Checkbox,
+  ColorModeToggle,
   EmptyState,
   Field,
   Fieldset,
@@ -72,4 +74,5 @@ export const uiKit = {
   EmptyState,
   AppShell,
   AuthLayout,
+  ColorModeToggle,
 } satisfies UiKit;

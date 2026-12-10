@@ -16,6 +16,7 @@ export interface ThemeSettings {
   radius: string;
   denseTables: boolean;
   colorMode: ColorModeSetting;
+  colorModeToggle: boolean;
 }
 export type ColorScheme = "light" | "dark";
 export const COLOR_SCHEMES: readonly ColorScheme[] = ["light", "dark"];

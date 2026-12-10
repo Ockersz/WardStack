@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { AppShellProps, AuthLayoutProps, Brand, LinkComponent, OrganizationSwitcherProps } from "@/wardstack/ui-contract";
+import { ColorModeToggle } from "./color-mode";
 import { cx } from "./cx";
 
 /*
@@ -92,6 +93,7 @@ export function AppShell({ brand, nav, user, footer, LinkComponent, organization
             </NavLink>
           ))}
         </nav>
+        <ColorModeToggle />
         {(user || footer) && (
           <div className="ws-sidebar__footer">
             {user && (
@@ -137,6 +139,7 @@ export function AuthLayout({ brand, title, description, footer, children }: Auth
           <div className="ws-auth__body">{children}</div>
         </div>
         {footer && <div className="ws-auth__footer">{footer}</div>}
+        <ColorModeToggle />
       </div>
     </div>
   );

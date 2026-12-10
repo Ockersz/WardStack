@@ -10,6 +10,7 @@ import { alpha, styled } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
 import type { AppShellProps, AuthLayoutProps, Brand, OrganizationSwitcherProps } from "@/wardstack/ui-contract";
+import { ColorModeMenu } from "./color-mode";
 import { sidebarColors } from "./mui-theme";
 
 const sidebar = sidebarColors();
@@ -214,6 +215,7 @@ export function AuthLayout({ brand, title, description, footer, children }: Auth
           <Box sx={{ mt: 3 }}>{children}</Box>
         </Paper>
         {footer && <Box sx={{ mt: 3 }}>{footer}</Box>}
+        <ColorModeMenu centered />
       </Box>
     </Box>
   );

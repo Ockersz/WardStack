@@ -69,6 +69,23 @@ async function luminanceOf(p, selector, property) {
  */
 async function colorModeChecks() {
   check("light browser: light page", (await luminanceOf(page, "body", "backgroundColor")) > 0.8);
+
+  // The Theme menu: switches at once, survives a reload (cookie, rendered by the server).
+  const theme = page.getByLabel("Theme", { exact: true });
+  const htmlTheme = () => page.locator("html").getAttribute("data-theme");
+  await page.waitForFunction((el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$")), await theme.elementHandle());
+  await theme.selectOption("dark");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  check("Theme menu: Dark switches the page at once", (await luminanceOf(page, "body", "backgroundColor")) < 0.05);
+  await page.reload();
+  check("Theme menu: Dark is rendered by the server after a reload", (await htmlTheme()) === "dark" && (await theme.inputValue()) === "dark");
+  check("Theme menu: still dark after the reload", (await luminanceOf(page, "body", "backgroundColor")) < 0.05);
+  await page.waitForFunction((el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$")), await theme.elementHandle());
+  await theme.selectOption("");
+  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-theme"));
+  check("Theme menu: back to System follows the (light) browser", (await luminanceOf(page, "body", "backgroundColor")) > 0.8);
+  await page.reload();
+  check("Theme menu: System is remembered (no data-theme)", (await htmlTheme()) === null && (await theme.inputValue()) === "");
   const context = await browser.newContext({ colorScheme: "dark" });
   const dark = await context.newPage();
   watchErrors(dark, "[dark] ");
@@ -76,6 +93,7 @@ async function colorModeChecks() {
   dark.setDefaultNavigationTimeout(120_000);
   try {
     await dark.goto(`${base}/login`);
+    check("dark browser: Theme menu on the login page", await dark.getByLabel("Theme", { exact: true }).isVisible());
     await dark.getByLabel("Email").fill("admin@demo.com");
     await dark.getByLabel("Password").fill("demo1234");
     await dark.getByRole("button", { name: "Sign in" }).click();

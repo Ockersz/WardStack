@@ -28,6 +28,8 @@ export const wardstackConfig = {
      * The sidebar keeps its brand colors in both modes.
      */
     colorMode: "system" as "light" | "dark" | "system",
+    /** Show a Theme menu (default / Light / Dark) in the sidebar and on the login page. */
+    colorModeToggle: true as boolean,
   },
 } as const;
 

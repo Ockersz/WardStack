@@ -1,6 +1,6 @@
 # Design note: dark mode (light, dark and system color modes)
 
-Status: **accepted** (all six recommendations in §9). Steps 1 (shared palette) and 2 (dark palette, system mode) are built; step 3 (toggle and cookie) and step 4 (docs) are next.
+Status: **accepted** (all six recommendations in §9). Steps 1 (shared palette), 2 (dark palette, system mode) and 3 (toggle and cookie) are built. Step 4 (docs) is folded into each step: AGENTS.md, the knowledge base and this note are up to date.
 Audience: WardStack maintainers and agents working in this repository.
 
 ## Changes made during implementation
@@ -42,6 +42,19 @@ Step 2 (dark palette and system mode):
 - **Tests:**
   - `theme.test.ts` checks both palettes: 4.5:1 for text (placeholders included), 3:1 for input borders, the same keys in both, `--ws-primary-text` for eight brand colors from white to black, and the rule placement for all three modes.
   - `tests/browser.mjs` checks the light page in the main (light) context. A second context with `colorScheme: "dark"` signs in and checks that `/jobs`, the access page and a form are dark with light text, with no console errors or hydration warnings.
+
+Step 3 (toggle and cookie):
+
+- **The toggle is a native `<select>` labeled "Theme"** with three options: the configured default ("System", or "Default (light)"/"Default (dark)"), Light and Dark. It uses the same native-form semantics as every other kit control and is easy to test. It sits in the sidebar under the nav (`AppShell`) and centered under the login card (`AuthLayout`), styled like the organization switcher.
+- **`ColorModeToggleProps` is empty.** Kits decide where the toggle goes. MUI uses an internal `ColorModeMenu({ centered })` for the two placements; Tailwind uses an `in-[.ws-auth]` variant.
+- **The choice reaches the toggle through a small client context per kit** (`ColorModeProvider` in `src/ui/color-mode.tsx`), filled by `ThemeProvider` from its new `colorMode` prop, so the menu's server-rendered value matches the cookie and hydration is clean. Core stays React-free: `src/wardstack/color-mode.ts` holds the cookie name, `parseColorMode`, `colorModeAttributes`, `colorModeCookie`, `applyColorMode` (DOM only), `colorModeOptions` and `showColorModeToggle`.
+- **The config setting is `colorModeToggle: true`** (§4 named it this way).
+- **Switching does not call the server.** `applyColorMode` sets the attribute and the cookie. The next server render (a reload, `router.refresh`, `revalidatePath`, `router.invalidate`) reads the same cookie, so React never puts back an old value.
+- **TanStack Start** loads the cookie in the root route's loader (`loadColorMode` server function) with `staleTime: Infinity`, so navigation does not call it again.
+- **Tests:**
+  - `color-mode.test.ts`: the allow-list (tampered values), attributes, cookie text, `applyColorMode` on a fake document, option labels.
+  - `tests/smoke.mjs`: no cookie means no `data-theme`; `ws_theme=dark`/`light` render the attribute; a tampered cookie is ignored and not reflected.
+  - `tests/browser.mjs`: choose Dark (the page turns dark at once), reload (the server renders `data-theme="dark"` and the menu shows Dark), choose System (back to light in a light browser), reload (remembered). The menu is also checked on the login page in the dark browser.
 
 ## 1. Where things stand
 

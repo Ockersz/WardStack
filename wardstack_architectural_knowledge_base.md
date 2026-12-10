@@ -158,7 +158,7 @@ New options ship one at a time:
 
 ## 4. Single-File Theme Engine (`wardstack.config.ts`)
 
-Every UI primitive (Tailwind CSS components, MUI components themed with `createTheme`, or plain CSS) reads from `:root` CSS Custom Properties injected by `<ThemeProvider>` at application boot. The brand comes from `wardstack.config.ts`; the neutral and status colors (page, surfaces, borders, text, badges) come from a shared light and dark palette in `src/wardstack/theme.ts`, so every UI kit supports **light, dark and system color modes** with CSS alone (no script, no flash). See `docs/design/dark-mode.md`.
+Every UI primitive (Tailwind CSS components, MUI components themed with `createTheme`, or plain CSS) reads from `:root` CSS Custom Properties injected by `<ThemeProvider>` at application boot. The brand comes from `wardstack.config.ts`; the neutral and status colors (page, surfaces, borders, text, badges) come from a shared light and dark palette in `src/wardstack/theme.ts`, so every UI kit supports **light, dark and system color modes** with CSS alone (no script, no flash). Visitors pick a mode in a Theme menu (sidebar and login page); the choice is a cookie the server reads, so the first paint is already right. See `docs/design/dark-mode.md`.
 
 ```typescript
 export const wardstackConfig = {
@@ -177,6 +177,7 @@ export const wardstackConfig = {
     radius: "0.5rem",             // Global border-radius token
     denseTables: true,            // Toggle compact layout for data-heavy ERP/CRM tools
     colorMode: "system",          // "light" | "dark" | "system" (follow the visitor's OS)
+    colorModeToggle: true,        // Theme menu for visitors (default / Light / Dark)
   },
 } as const;
 ```

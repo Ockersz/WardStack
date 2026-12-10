@@ -14,6 +14,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
+import type { ColorModeChoice } from "./color-mode";
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -29,8 +30,22 @@ export type LinkComponent = ComponentType<{
 }>;
 
 export interface ThemeProviderProps {
+  /**
+   * The visitor's choice from the color mode cookie (parseColorMode), read by
+   * the root layout, which also puts it on <html data-theme>. The kit hands
+   * it to ColorModeToggle so the menu renders the right value on the server.
+   */
+  colorMode: ColorModeChoice;
   children: ReactNode;
 }
+
+/**
+ * The Theme menu: the configured default, Light or Dark. It switches the page
+ * at once and remembers the choice (applyColorMode in @/wardstack/color-mode).
+ * AppShell and AuthLayout render it themselves when theme.colorModeToggle is
+ * on; pages never place it.
+ */
+export type ColorModeToggleProps = Record<string, never>;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -222,4 +237,5 @@ export interface UiKit {
   EmptyState: ComponentType<EmptyStateProps>;
   AppShell: ComponentType<AppShellProps>;
   AuthLayout: ComponentType<AuthLayoutProps>;
+  ColorModeToggle: ComponentType<ColorModeToggleProps>;
 }

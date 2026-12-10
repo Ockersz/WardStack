@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { AppShellProps, AuthLayoutProps, Brand, LinkComponent, OrganizationSwitcherProps } from "@/wardstack/ui-contract";
 import { cn } from "./cn";
+import { ColorModeToggle } from "./color-mode";
 
 function Logo({ brand }: { brand: Brand }) {
   if (brand.logoUrl) {
@@ -101,6 +102,7 @@ export function AppShell({ brand, nav, user, footer, LinkComponent, organization
             </NavLink>
           ))}
         </nav>
+        <ColorModeToggle />
         {(user || footer) && (
           <div className="space-y-3 border-t border-sidebar-foreground/10 px-5 py-4 text-sm">
             {user && (
@@ -131,7 +133,7 @@ export function AppShell({ brand, nav, user, footer, LinkComponent, organization
 
 export function AuthLayout({ brand, title, description, footer, children }: AuthLayoutProps) {
   return (
-    <div className="grid min-h-screen place-items-center bg-sidebar px-4 py-12">
+    <div className="ws-auth grid min-h-screen place-items-center bg-sidebar px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-3 text-sidebar-foreground">
           <Logo brand={brand} />
@@ -146,6 +148,7 @@ export function AuthLayout({ brand, title, description, footer, children }: Auth
           <div className="mt-6">{children}</div>
         </div>
         {footer && <div className="mt-6">{footer}</div>}
+        <ColorModeToggle />
       </div>
     </div>
   );

@@ -158,6 +158,17 @@ async function main() {
   const loginPage = await request("/login");
   check("login page renders", loginPage.status === 200 && loginPage.text.includes("Sign in"), String(loginPage.status));
   if (expectColor) check(`theme color ${expectColor} injected as --ws-primary`, loginPage.text.includes(`--ws-primary:${expectColor}`));
+
+  // Color mode: the ws_theme cookie becomes <html data-theme>, allow-listed.
+  const htmlTag = (text) => /<html[^>]*>/.exec(text)?.[0] ?? "";
+  check("color mode: no cookie, no data-theme (CSS follows the config)", !htmlTag(loginPage.text).includes("data-theme"), htmlTag(loginPage.text));
+  check("color mode: dark and system rules are in the page", loginPage.text.includes(':root[data-theme="dark"]{color-scheme:dark'));
+  const darkLogin = await request("/login", { cookie: "ws_theme=dark" });
+  check("color mode: ws_theme=dark -> <html data-theme=\"dark\">", htmlTag(darkLogin.text).includes('data-theme="dark"'), htmlTag(darkLogin.text));
+  const lightLogin = await request("/login", { cookie: "ws_theme=light" });
+  check("color mode: ws_theme=light -> <html data-theme=\"light\">", htmlTag(lightLogin.text).includes('data-theme="light"'), htmlTag(lightLogin.text));
+  const tampered = await request("/login", { cookie: 'ws_theme="><script>alert(1)</script>' });
+  check("color mode: a tampered cookie is ignored", tampered.status === 200 && !htmlTag(tampered.text).includes("data-theme") && !tampered.text.includes("<script>alert(1)"), htmlTag(tampered.text));
   check(devMode ? "quick login shown in development" : "quick login hidden in production", loginPage.text.includes("Quick login") === devMode);
   check("security headers set", loginPage.headers.get("x-frame-options") === "DENY" && loginPage.headers.get("x-content-type-options") === "nosniff");
 
